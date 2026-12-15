@@ -1,0 +1,14 @@
+# Respaldos completos del teléfono (pesados y con particiones privadas como nvram/proinfo/persist)
+respaldo-telcel-*/
+*.img
+*.bin
+
+# Binarios propietarios extraídos del dispositivo y recoveries de terceros
+firmware/extraido-por-adb/
+recovery/
+
+# Llaves y tokens de desbloqueo (nunca subir a Git)
+*Unlock_code*
+*unlock_code*
+*HTCdev*
+*identifier_token*

@@ -1,0 +1,11 @@
+d3d3040843c9a503882e10036399edb0f996208f1f5fae7098262b08458d0427  firmware/extraido-por-adb/system/etc/audio_effects.conf
+e88a902b677f4b888ac769a9ecd5592567edaf77dbb3e1c90dabc0366f2c5078  firmware/extraido-por-adb/system/etc/audio_policy.conf
+474a72aa19da90440945ba3bd57f3e10e8b37a754325483e0abd6c548357e74a  firmware/extraido-por-adb/system/etc/firmware/WIFI_RAM_CODE_6755
+ef6aaf86463627a27e1769581e83271bbe6756973e8036c44462c11585691780  firmware/extraido-por-adb/system/lib/hw/audio.primary.mt6755.so
+554a9c1c866de399d1628ccc26d5c0c2fd6c0399b35b65154b309aefb7ea84fb  firmware/extraido-por-adb/system/lib/hw/gralloc.mt6755.so
+a39eb38f3c25022c4f2678c1bc28b62ab82609faf840e335b51d72891d30bba1  firmware/extraido-por-adb/system/lib/hw/hwcomposer.mt6755.so
+ae562f646df413b8887363b56397887df2ba2f83f8aaa83bbc860395f7f59764  firmware/extraido-por-adb/system/lib/libmedia.so
+076f0fe8ed07fc5c051b825e8a7e400b87344e06b5b75e52102c7435621d6270  firmware/extraido-por-adb/system/lib64/hw/audio.primary.mt6755.so
+42248402acba7ae271b4f7558d082c5d0d0821830089e5c19f3e2a84bc55e98e  firmware/extraido-por-adb/system/lib64/hw/gralloc.mt6755.so
+92496171b720aebfd2c93ac51fd8142f657bdf9343ca32728e53b3abfa012cba  firmware/extraido-por-adb/system/lib64/hw/hwcomposer.mt6755.so
+fe80e738fc5e2be257e06f5f101e6201f82b7c2b07d04d1c49909417b49d34ee  firmware/extraido-por-adb/system/lib64/libmedia.so

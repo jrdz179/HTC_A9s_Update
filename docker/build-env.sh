@@ -52,7 +52,7 @@ build_image() {
 }
 
 run_container() {
-    mkdir -p "${LOS_ROOT}" "${CCACHE_HOST_DIR}"
+    mkdir -p "${LOS_ROOT}/device/htc/e36_ml" "${CCACHE_HOST_DIR}"
 
     local docker_args=(
         --rm
@@ -66,6 +66,7 @@ run_container() {
         -e "BUILD_JOBS=${BUILD_JOBS}"
         -e "JACK_SERVER_VM_ARGUMENTS=${JACK_VM_ARGS}"
         -e "ANDROID_JACK_VM_ARGS=${JACK_VM_ARGS}"
+        -e "USER=$(id -un)"
         -e "LC_ALL=C"
     )
 
@@ -74,7 +75,9 @@ run_container() {
         docker_args+=(-v "${BACKUP_DIR}:/backup:ro")
     fi
 
-    if [[ "$1" == "shell" ]]; then
+    local mode="$1"
+    shift || true
+    if [[ "${mode}" == "shell" ]]; then
         echo "[docker] Entrando al entorno LineageOS 14.1 (BUILD_JOBS=${BUILD_JOBS}, JACK=${JACK_HEAP})"
         echo "[docker] Árbol LOS en /workspace -> ${LOS_ROOT}"
         echo "[docker] Device tree montado en /workspace/device/htc/e36_ml"

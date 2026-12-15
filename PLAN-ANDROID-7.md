@@ -1,6 +1,6 @@
 # Plan Técnico: Portabilidad de Android 7.1.2 (LineageOS 14.1) al HTC One A9s (Telcel)
 
-> **Estado actual (Fase 1 completada):** Base reproducible del device tree (`device/htc/e36_ml/`), shims C/C++, extractor automático sin `sudo`, y entorno Docker Ubuntu 18.04 listos y verificados contra el respaldo real de 24 particiones de Telcel `1.01.600.1`. **No se ha flasheado ni modificado el teléfono.**
+> **Estado actual (Fase 2 completada):** Compilación completa de LineageOS 14.1 (`cm-14.1`, Android 7.1.2, `NJH47F`) exitosa para `lineage_e36_ml-userdebug`: `boot.img`, `system.img`, `recovery.img` y ZIP flasheable `lineage-14.1-20261215-UNOFFICIAL-e36_ml.zip` generados fuera del repo Git en `~/android/lineage-14.1/out/target/product/e36_ml/`. **No se ha flasheado ni modificado el teléfono.**
 
 ---
 
@@ -142,3 +142,50 @@ make -j"${BUILD_JOBS}" bacon
 
 1. Inspeccionar la cabecera del nuevo `out/target/product/e36_ml/boot.img` y confirmar que `pagesize=2048`, `kernel_addr=0x40080000`, `ramdisk_addr=0x45000000`, `tags_addr=0x44000000` y tamaño ≤ 24 MiB (`25165824` bytes).
 2. No flashear directamente `boot` sin antes probar arranque temporal o tener listo el TWRP temporal en RAM (`fastboot boot twrp-3.2.1-0-e36_ml_unofficial.img` desde Bootloader Mode) y el respaldo verificado de 24 particiones para restauración inmediata.
+
+---
+
+## 5. Resultados reales de la Fase 2 (compilación completada)
+
+### 5.1 Artefactos compilados (fuera del repo Git, en `~/android/lineage-14.1/out/target/product/e36_ml/`)
+
+| Artefacto | Tamaño real | Límite partición | SHA-256 |
+| --- | --- | --- | --- |
+| `boot.img` | **9,533,440 bytes (9.1 MiB)** | 25,165,824 bytes (24 MiB, 37.88%) | `71945830fe115191cb3f8c4fc26d0e40d47ae335d1a2adc12013187ee09759fa` |
+| `system.img` | **1,011,963,008 bytes (966 MiB sparse)** | 3,229,614,080 bytes (~3.01 GiB) | `fbb40d76d8ffdbcf41080add771d93bda6874e16eaa644a65b2b1babe114f941` |
+| `recovery.img` | **13,950,976 bytes (14 MiB)** | 25,165,824 bytes (24 MiB) | — |
+| `lineage-14.1-20261215-UNOFFICIAL-e36_ml.zip` | **462,363,037 bytes (441 MiB)** | ZIP flasheable TWRP/OTA | `bcc88e36a839f8c84fb8671c01dadfc6dd3de78da4728822811b6e9c711b02d5` |
+
+- **Cabecera `boot.img` verificada:** `ANDROID!`, `pagesize=2048`, `kernel_addr=0x40080000`, `ramdisk_addr=0x45000000`, `second_addr=0x40f00000`, `tags_addr=0x44000000`, `name='boot:0'`, `cmdline='bootopt=64S3,32N2,64N2 androidboot.selinux=permissive buildvariant=userdebug'`.
+- **Shims multilib (32 y 64 bits) verificados con `readelf --dyn-syms`:**
+  - `system/lib/libshim_{xlog,audio,ui}.so` (32 bits) y `system/lib64/libshim_{xlog,audio,ui}.so` (64 bits).
+  - `libshim_xlog.so` exporta `__xlog_buf_printf` y `__htclog_init_mask` en ambas arquitecturas.
+  - `libshim_audio.so` exporta los 8 métodos `android::AudioSystem` de VoiceUnlock en ambas arquitecturas.
+- **Uso de disco medido:** `~/android/lineage-14.1` = **100 GiB**, `~/android/ccache-e36_ml` = **2.7 GiB** (**323 GiB libres** en `/`).
+
+### 5.2 Correcciones aplicadas durante la Fase 2 (versionadas en esta rama)
+
+1. **`docker/Dockerfile`**:
+   - Se añadió `git-lfs` para el checkout real de `external/chromium-webview/prebuilt/{arm,arm64}/webview.apk` (en `cm-14.1` están alojados vía Git LFS).
+   - Se removió `TLSv1, TLSv1.1,` de `jdk.tls.disabledAlgorithms` en `/etc/java-8-openjdk/security/java.security` (OpenJDK 8u362 deshabilita TLSv1/1.1 por defecto, lo que impedía la conexión SSL del servidor Jack de Android 7.1.2).
+2. **`docker/build-env.sh`**:
+   - Se corrigió `shift` en `run_container()` para el subcomando `exec`.
+   - Se pre-crea `${LOS_ROOT}/device/htc/e36_ml` como usuario antes del bind-mount de Docker (evita que Docker cree `device/` como `root:root`).
+   - Se exporta `-e "USER=$(id -un)"` (requerido por el script `jack`).
+3. **`device/htc/e36_ml/extract-files.sh`**:
+   - Se eliminó carácter no-ASCII en el `print()` de Python para compatibilidad con `LC_ALL=C`.
+4. **`device/htc/e36_ml/proprietary-files.txt`**:
+   - Se retiraron 10 archivos que pertenecen a AOSP/LineageOS 14.1 (`libcamera_client.so`, `libcamera_metadata.so`, `libcameraservice.so` 32/64 bits, `etc/audio_effects.conf`, `etc/bluetooth/bt_{did,stack}.conf`, `lib64/hw/nfc_nci.pn54x.default.so`), quedando **328 blobs propietarios puros** sin sobreescribir targets de compilación.
+5. **`device/htc/e36_ml/Android.mk`, `BoardConfig.mk`, `device.mk`**:
+   - Se añadió la regla `$(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr` en `Android.mk` para satisfacer dependencias de `libtinyalsa` usando cabeceras UAPI estándar con kernel precompilado.
+   - Se retiró `BOARD_WLAN_DEVICE := MediaTek` y `BOARD_{WPA_SUPPLICANT,HOSTAPD}_PRIVATE_LIB := lib_driver_cmd_mt66xx` en `BoardConfig.mk` porque `cm-14.1` no incluye `libwifi-hal-mt66xx` ni `lib_driver_cmd_mt66xx` por defecto (se enlaza `libwifi-hal` estándar con `NL80211` y `/dev/wmtWifi`).
+   - Se eliminó la copia duplicada de `egl.cfg` en `device.mk` (ya instalada vía `BOARD_EGL_CFG`).
+
+### 5.3 Preparación para Fase 3 (primera prueba controlada en hardware)
+
+El paquete `lineage-14.1-20261215-UNOFFICIAL-e36_ml.zip` está listo para la primera prueba controlada **cuando el dueño lo autorice**, manteniendo el protocolo seguro:
+1. Arrancar TWRP temporal en RAM desde Bootloader Mode (`fastboot boot twrp-3.2.1-0-e36_ml_unofficial.img`) sin sobrescribir la partición `recovery`.
+2. Hacer Wipe de `/data` y `/cache` (sin tocar `nvram`/`persist`/`proinfo`/`protect1`/`protect2`).
+3. Instalar `lineage-14.1-20261215-UNOFFICIAL-e36_ml.zip` vía `adb sideload` o memoria interna y capturar `adb logcat` + `dmesg` del primer arranque (en `permissive`, `userdebug` con ADB habilitado).
+4. En caso de bootloop o fallo, restaurar inmediatamente `boot.img` y `system.img` desde el respaldo verificado de 24 particiones.
+

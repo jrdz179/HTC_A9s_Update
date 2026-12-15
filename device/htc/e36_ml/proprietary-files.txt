@@ -4,7 +4,6 @@
 
 # Audio (HAL MT6755 + HTC Acoustic + TFA98xx)
 etc/audio_device.xml
-etc/audio_effects.conf
 etc/audio_em.xml
 etc/audio_policy.conf
 etc/audio_param/AudioParamOptions.xml
@@ -179,8 +178,6 @@ bin/wifi2agps
 xbin/mnld
 etc/agps_profiles_conf2.xml
 etc/bluetooth/auto_pair_devlist.conf
-etc/bluetooth/bt_did.conf
-etc/bluetooth/bt_stack.conf
 etc/firmware/WIFI_RAM_CODE_6755
 etc/firmware/WMT_SOC.cfg
 etc/firmware/wifi_fw.cfg
@@ -193,7 +190,6 @@ etc/libnfc-brcm.conf
 etc/libnfc-nxp.conf
 lib/hw/gps.mt6755.so
 lib64/hw/gps.mt6755.so
-lib64/hw/nfc_nci.pn54x.default.so
 lib/libbluetooth_mtk.so
 lib64/libbluetooth_mtk.so
 lib/libbluetooth_mtk_pure.so
@@ -294,10 +290,7 @@ lib/libcam_platform.so
 lib/libcam_utils.so
 lib/libcamalgo.so
 lib/libcamdrv.so
-lib/libcamera_client.so
-lib/libcamera_metadata.so
 lib/libcameracustom.so
-lib/libcameraservice.so
 lib64/libcam.camadapter.so
 lib64/libcam.camnode.so
 lib64/libcam.camshot.so
@@ -330,10 +323,7 @@ lib64/libcam_platform.so
 lib64/libcam_utils.so
 lib64/libcamalgo.so
 lib64/libcamdrv.so
-lib64/libcamera_client.so
-lib64/libcamera_metadata.so
 lib64/libcameracustom.so
-lib64/libcameraservice.so
 lib/libmtkcamera_client.so
 lib64/libmtkcamera_client.so
 lib/libmmsdkservice.so

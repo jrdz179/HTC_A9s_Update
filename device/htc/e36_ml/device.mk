@@ -65,9 +65,7 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.wifi.direct.xml:system/etc/permissions/android.hardware.wifi.direct.xml \
     frameworks/native/data/etc/handheld_core_hardware.xml:system/etc/permissions/handheld_core_hardware.xml
 
-# Configuración EGL
-PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/configs/egl.cfg:system/lib/egl/egl.cfg
+# Configuración EGL (instalada vía BOARD_EGL_CFG en BoardConfig.mk)
 
 # Propiedades de sistema
 PRODUCT_PROPERTY_OVERRIDES += \

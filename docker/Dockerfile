@@ -26,6 +26,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     g++-multilib \
     gcc-multilib \
     git \
+    git-lfs \
     gnupg \
     gperf \
     imagemagick \
@@ -72,6 +73,9 @@ RUN groupadd -g "${BUILD_GID}" "${BUILD_USER}" \
     && useradd -m -u "${BUILD_UID}" -g "${BUILD_GID}" -s /bin/bash "${BUILD_USER}" \
     && echo "${BUILD_USER} ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/${BUILD_USER}" \
     && chmod 0440 "/etc/sudoers.d/${BUILD_USER}"
+
+# Habilitar TLSv1/TLSv1.1 en OpenJDK 8u292+ para el servidor local Jack de Android 7.1.2
+RUN sed -i 's/TLSv1, TLSv1.1, //g' /etc/java-8-openjdk/security/java.security
 
 USER ${BUILD_USER}
 WORKDIR /workspace

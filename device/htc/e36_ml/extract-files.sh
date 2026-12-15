@@ -165,7 +165,7 @@ with open(boot_img, "rb") as f:
     data = f.read(kernel_size)
 with open(out_path, "wb") as out:
     out.write(data)
-print(f"[e36_ml] Kernel extraído ({len(data)} bytes) en {out_path}")
+print(f"[e36_ml] Kernel extraido ({len(data)} bytes) en {out_path}")
 PYEOF
 fi
 

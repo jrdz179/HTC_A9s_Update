@@ -87,12 +87,11 @@ PRESENT_TIME_OFFSET_FROM_VSYNC_NS := 0
 BOARD_USES_MTK_AUDIO := true
 
 # Wi-Fi (CONSYS_MT6755 / WMT + wpa_supplicant nl80211)
-BOARD_WLAN_DEVICE := MediaTek
+# Nota: cm-14.1 no incluye libwifi-hal-mt66xx ni lib_driver_cmd_mt66xx por defecto;
+# se omite BOARD_WLAN_DEVICE := MediaTek para enlazar el libwifi-hal estándar con NL80211.
 WPA_SUPPLICANT_VERSION := VER_0_8_X
 BOARD_WPA_SUPPLICANT_DRIVER := NL80211
-BOARD_WPA_SUPPLICANT_PRIVATE_LIB := lib_driver_cmd_mt66xx
 BOARD_HOSTAPD_DRIVER := NL80211
-BOARD_HOSTAPD_PRIVATE_LIB := lib_driver_cmd_mt66xx
 WIFI_DRIVER_FW_PATH_PARAM := "/dev/wmtWifi"
 WIFI_DRIVER_FW_PATH_STA := "STA"
 WIFI_DRIVER_FW_PATH_AP := "AP"

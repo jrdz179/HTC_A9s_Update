@@ -1,0 +1,57 @@
+#
+# system.prop para HTC One A9s (htc_e36_ml_uhl / MT6755)
+# Derivado del build.prop real de Telcel 1.01.600.1
+#
+
+# Display / GPU
+ro.sf.lcd_density=320
+ro.sf.hwrotation=0
+ro.opengles.version=196608
+ro.hwui.renderer.disable_opaque=true
+
+# Storage (kernel 3.18.22 usa FUSE, no sdcardfs)
+persist.fuse_sdcard=true
+ro.usb_host=1
+
+# Wi-Fi / WMT (CONSYS_MT6755)
+wifi.interface=wlan0
+wifi.direct.interface=p2p0
+wifi.tethering.interface=ap0
+mediatek.wlan.chip=CONSYS_MT6755
+mediatek.wlan.module.postfix=_consys_mt6755
+ro.mediatek.wlan.wsc=1
+ro.mediatek.wlan.p2p=1
+persist.mtk.wcn.combo.chipid=-1
+persist.mtk.wcn.dynamic.dump=0
+service.wcn.driver.ready=no
+
+# RIL / Modem (Single SIM, MT6755 UHL 2PWD10000)
+rild.libpath=mtk-ril.so
+rild.libargs=-d /dev/ttyC0
+ro.mediatek.platform=MT6755
+ro.telephony.sim.count=1
+persist.radio.default.sim=0
+persist.radio.multisim.config=ss
+ro.telephony.default_network=9
+ril.first.md=1
+ril.external.md=0
+ril.current.share_modem=1
+ril.flightmode.poweroffMD=0
+ril.radiooff.poweroffMD=0
+ro.mtk_enable_md1=1
+ro.mtk_lte_support=1
+ro.ril.band.2PWD10000=154,155,134285535,160
+
+# Audio
+ro.camera.sound.forced=0
+ro.audio.silent=0
+ro.mtk_audio_tuning_tool_ver=V2.2
+ro.mtk_dual_mic_support=1
+
+# Camera
+persist.camera.antibanding=60
+persist.camera.tuning_spec=htc
+camera.disable_zsl_mode=1
+
+# FRP
+ro.frp.pst=/dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/frp

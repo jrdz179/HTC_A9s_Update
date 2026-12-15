@@ -2,6 +2,15 @@
 respaldo-telcel-*/
 *.img
 *.bin
+*.so
+*.ko
+
+# Árboles de salida, blobs propietarios extraídos y kernel precompilado
+vendor/
+out/
+ccache/
+device/htc/e36_ml/kernel
+device/htc/e36_ml/prebuilt/
 
 # Binarios propietarios extraídos del dispositivo y recoveries de terceros
 firmware/extraido-por-adb/

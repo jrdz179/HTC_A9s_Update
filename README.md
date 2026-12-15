@@ -1,5 +1,7 @@
 # Android 7 en el HTC One A9s de Telcel
 
+> **Guía práctica:** Consulta [GUIA-DESBLOQUEO-Y-RESPALDO.md](GUIA-DESBLOQUEO-Y-RESPALDO.md) para ver los pasos exactos que funcionaron para desbloquear el gestor de arranque y sacar el respaldo completo de 24 particiones sin modificar el recovery.
+
 **Resultado del 15 de diciembre de 2026.** La adaptación sigue siendo experimental. El mismo procesador ejecuta Android 7 en otros equipos. La placa, el arranque y los controladores de este HTC requieren verificación propia. Dos catálogos publican un ZIP cuyo nombre coincide con la variante y la compilación Telcel. La copia completa, su procedencia y su firma siguen pendientes de verificar.
 
 ## Equipo comprobado por USB

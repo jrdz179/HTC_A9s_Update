@@ -1,0 +1,13 @@
+# Térmico MTK + HTC (stock Telcel 1.01.600.1). Se instala en /system/etc/init.
+# - thermal_manager (init.mt6755.rc) carga /etc/.tp/thermal.conf con
+#   libmtcloader.so y guarda su estado en /data/.tp/.settings. Sin esa
+#   política el kernel deja las zonas de batería, BTS y PMIC sin enfriamiento.
+# - thermal-monitor es el monitor de HTC de init.power.mt6755.rc
+#   (lee /system/etc/thermal-monitor.conf).
+
+on post-fs-data
+    mkdir /data/.tp 0775 system system
+
+service thermal-monitor /system/bin/thermal-monitor
+    class main
+    user root

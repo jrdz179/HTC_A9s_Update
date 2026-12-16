@@ -1,6 +1,6 @@
 # Plan Técnico: Portabilidad de Android 7.1.2 (LineageOS 14.1) al HTC One A9s (Telcel)
 
-> **Estado actual (Fase 4, 2026-12-15):** LineageOS 14.1 instalado y arrancando hasta el escritorio. Funcionan pantalla, touch, teclas, ADB, Wi-Fi, bocina, micrófono, sensores y **batería/carga** (nivel real, Charging por USB, voltaje correcto). No funcionan datos móviles/llamadas; la cámara enumera las 2 cámaras pero no abre. Detalle en las secciones 6.2 y 7.
+> **Estado actual (Fase 5, 2026-12-16):** LineageOS 14.1 instalado y arrancando hasta el escritorio. Funcionan pantalla, touch, teclas, ADB, Wi-Fi, bocina, micrófono, sensores, **batería/carga** (nivel real, Charging por USB, voltaje correcto) y la **política térmica de stock**. No funcionan datos móviles/llamadas; la cámara enumera las 2 cámaras pero no abre. Detalle en las secciones 6.2 y 7.
 
 ---
 
@@ -300,5 +300,30 @@ Nota de Neon (bq24296): `VREG = 4.400 V` correcto, pero `EN_TERM = 0`: el corte 
 
 El `open` sigue devolviendo `-19` tanto con HAL3 (0x302) como forzando HAL1 (`debug.camera.force_device=1`, 0x100), incluso con los nodos en 0666 como prueba. El fallo está más abajo (encendido o sondeo del sensor), no en DAC. Logs en `~/android/fase4-logs/camara/`.
 
-**Otro blob faltante detectado (sin aplicar):** `thermal_src` no puede cargar `/system/lib/libthermalalgo.so` y el daemon térmico se reinicia en bucle.
+**Otro blob faltante detectado:** `thermal_src` no puede cargar `/system/lib/libthermalalgo.so` y el daemon térmico se reinicia en bucle. Resuelto en la Fase 5 (sección 8).
 
+
+---
+
+## 8. Fase 5: temperatura, RIL y cámara
+
+### 8.1 Temperatura
+
+Logs: `~/android/fase5-logs/thermal/`.
+
+| Síntoma | Causa | Arreglo |
+|---|---|---|
+| `thermalloadalgod` (tag `thermal_src`) se reinicia cada 5 s: `dlopen failed: library "/system/lib/libthermalalgo.so" not found` | el blob faltaba en `proprietary-files.txt` | `lib/libthermalalgo.so` |
+| `thermal_manager` (oneshot) termina sin cargar la política: el kernel deja `tzbattery`, `tzbts` y `tzpmic` sin enfriamiento (`cooldev*=` vacío, `time_ms=0`), y `tzcpu` solo trae los valores por defecto | faltaban `lib/libmtcloader.so` (lo abre con `dlopen`) y los 7 archivos de `/system/etc/.tp/` (`thermal.conf` y las políticas). Además, `/data/.tp` no existía. Este problema no aparece en dmesg; se encontró con `strings` y `/proc/driver/thermal/` | `lib/libmtcloader.so` y `etc/.tp/*`. `rootdir/etc/init.e36_ml.thermal.rc` (en `/system/etc/init`) crea `/data/.tp` en `post-fs-data` |
+| no corría el monitor térmico de HTC | `bin/thermal-monitor` y su servicio (`init.power.mt6755.rc` de stock) faltaban | `bin/thermal-monitor` y el servicio en `init.e36_ml.thermal.rc` |
+
+Revisado con `readelf`: todos los símbolos se resuelven contra las bibliotecas de N del teléfono. `__aeabi_mem*@LIBC_PRIVATE` existe en la libc de N. `__htclog_init_mask` de `thermal-monitor` lo da `libshim_xlog`. Los 10 archivos son de stock y se instalaron por `adb remount`; no se reemplazó ninguno, porque no existían. El SHA-256 de cada uno en el teléfono es igual al de stock (`instalado.sha256`).
+
+Verificado después de reiniciar:
+- `thermalloadalgod`, `thermal`, `thermald` y `thermal-monitor` corren y no cambian de pid;
+- `thermal_manager`: `mtcloader open pass`, `default thermal policy`;
+- `tzbattery` con `abcct` y `time_ms=1000`;
+- `tzcpu` con `cpu_adaptive_0` a 66 °C;
+- `tzbts` con `mtk-cl-shutdown00`, `mtk-cl-cam00` y `mtk-cl-adp-fps`.
+
+Comparación en `proc-thermal-antes.txt` y `proc-thermal-despues.txt`. Queda pendiente el `htc_thermal` de stock (`thermal_manager.sh`): solo se activa cuando una app de HTC fija `htc.thermal_table`, y en LineageOS no hay ninguna que lo haga.

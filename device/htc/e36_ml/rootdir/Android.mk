@@ -60,3 +60,13 @@ LOCAL_MODULE_CLASS := ETC
 LOCAL_SRC_FILES    := etc/init.e36_ml.perms.rc
 LOCAL_MODULE_PATH  := $(TARGET_OUT_ETC)/init
 include $(BUILD_PREBUILT)
+
+# Fase 5: política térmica de stock (/data/.tp para thermal_manager) y
+# el servicio thermal-monitor de HTC (init.power.mt6755.rc de stock)
+include $(CLEAR_VARS)
+LOCAL_MODULE       := init.e36_ml.thermal.rc
+LOCAL_MODULE_TAGS  := optional
+LOCAL_MODULE_CLASS := ETC
+LOCAL_SRC_FILES    := etc/init.e36_ml.thermal.rc
+LOCAL_MODULE_PATH  := $(TARGET_OUT_ETC)/init
+include $(BUILD_PREBUILT)

@@ -19,6 +19,7 @@ PRODUCT_PACKAGES += \
     init.project.rc \
     init.modem.rc \
     init.e36_ml.perms.rc \
+    init.e36_ml.thermal.rc \
     ueventd.mt6755.rc
 
 # Shims de compatibilidad para blobs Android 6.0 -> LineageOS 14.1

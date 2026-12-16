@@ -150,6 +150,28 @@ else
     done
 fi
 
+# 1b. Fixups de blobs (Fase 3)
+#  - lib/libcam.halsensor.so: renombra el import "ioctl" -> "e36io" (misma longitud)
+#    para que lo resuelva libshim_ioctl.so (colchón de pila ante el bug de
+#    compat_alloc_user_space del kernel MTK; ver shims/libshim_ioctl.S).
+fixup_rename_import() {
+    python3 - "$1" "$2" "$3" << 'PYEOF'
+import sys
+path, old, new = sys.argv[1], sys.argv[2].encode(), sys.argv[3].encode()
+assert len(old) == len(new)
+d = open(path, "rb").read()
+if d.count(b"\0" + new + b"\0") == 1 and d.count(b"\0" + old + b"\0") == 0:
+    print("[e36_ml] fixup ya aplicado: %s" % path); sys.exit(0)
+if d.count(b"\0" + old + b"\0") != 1:
+    raise SystemExit("Error: se esperaba exactamente un '%s' en %s" % (old.decode(), path))
+open(path, "wb").write(d.replace(b"\0" + old + b"\0", b"\0" + new + b"\0"))
+print("[e36_ml] fixup: %s %s -> %s" % (path, old.decode(), new.decode()))
+PYEOF
+}
+if [[ -f "${BLOB_DIR}/lib/libcam.halsensor.so" ]]; then
+    fixup_rename_import "${BLOB_DIR}/lib/libcam.halsensor.so" ioctl e36io
+fi
+
 # 2. Extraer kernel precompilado (Image.gz-dtb) desde boot.img si está disponible
 if [[ -n "$BOOT_IMG" ]]; then
     echo "[e36_ml] Extrayendo kernel precompilado (Image.gz-dtb) desde ${BOOT_IMG}..."

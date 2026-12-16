@@ -54,3 +54,12 @@ LOCAL_MODULE := libshim_ifc
 LOCAL_MODULE_TAGS := optional
 LOCAL_MULTILIB := both
 include $(BUILD_SHARED_LIBRARY)
+
+# 6. libshim_ioctl: e36io() = ioctl con colchón de pila para libcam.halsensor.so
+#    (bug de compat_alloc_user_space del driver de sensor MTK; ver libshim_ioctl.S)
+include $(CLEAR_VARS)
+LOCAL_SRC_FILES := libshim_ioctl.S
+LOCAL_MODULE := libshim_ioctl
+LOCAL_MODULE_TAGS := optional
+LOCAL_MULTILIB := 32
+include $(BUILD_SHARED_LIBRARY)

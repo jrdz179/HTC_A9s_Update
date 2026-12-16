@@ -28,6 +28,7 @@ PRODUCT_PACKAGES += \
 
 PRODUCT_PACKAGES += \
     libshim_xlog \
+    libshim_ioctl \
     libshim_audio \
     libshim_ui \
     libshim_icu \

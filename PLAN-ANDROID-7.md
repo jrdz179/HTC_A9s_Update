@@ -1,6 +1,6 @@
 # Plan Técnico: Portabilidad de Android 7.1.2 (LineageOS 14.1) al HTC One A9s (Telcel)
 
-> **Estado actual (Fase 3, 2026-12-15):** LineageOS 14.1 (`14.1-20261216-UNOFFICIAL-e36_ml`, intento 3) **instalado y arrancando** en el teléfono hasta el escritorio. Funcionan pantalla, touch, teclas capacitivas, ADB, Wi-Fi, bocina, micrófono y sensores. No funcionan datos móviles/llamadas ni cámara. Detalle en la sección 6.2.
+> **Estado actual (Fase 3, 2026-12-15):** LineageOS 14.1 (`14.1-20261216-UNOFFICIAL-e36_ml`, intento 3) **instalado y arrancando** en el teléfono hasta el escritorio. Funcionan pantalla, touch, teclas capacitivas, ADB, Wi-Fi, bocina, micrófono y sensores. No funcionan datos móviles/llamadas; la cámara enumera las 2 cámaras pero no abre. Detalle en la sección 6.2.
 
 ---
 
@@ -253,9 +253,16 @@ Verificado por ADB en el intento 3:
 - **Sensores:** 7 sensores (BMA253, CM36282 proximidad/luz, AKM09916 brújula + virtuales); el acelerómetro da ≈ 9.7 m/s² en Z.
 - **No funciona:**
   - **datos móviles y llamadas:** `ril-daemon` (rild de AOSP) se reinicia en bucle con `RIL_Init not defined or exported in mtk-ril.so`. El de MediaTek (`ril-daemon-mtk`/`mtkrild`, que arranca `gsm0710muxd`) no llega a arrancar, y el framework usaría `RIL.java` de AOSP sin la clase RIL de MediaTek.
-  - **cámara:** el HAL ya carga, pero `cameraserver` aborta con `stack corruption detected` en `ioctl()` desde `ImgSensorDrv::getResolution` (libcam.halsensor.so). Pregunta enviada a Neon; tombstones en `~/android/fase3-logs/intento3/tombstones/`.
+  - **cámara:** el HAL carga y enumera 2 cámaras (trasera y frontal), pero al abrirlas falla con `Camera3-Device: Could not open camera: No such device (-19)` (HAL3, versión de dispositivo 0x302). Ver "Cámara" más abajo.
   - **batería:** el kernel reporta nivel fijo en 50 % y `usb online=0`.
-- **Riesgo encontrado y mitigado:** el fstab de stock tenía `voldmanaged=sdcard0` sobre `11230000.msdc0` (la eMMC interna). El vold de AOSP N la mostraba como 16 "SD card corrupta" con opción de formatear. Mitigación en el teléfono: `pm disable` de `StorageWizardInit`, `StorageWizardFormatConfirm` y `StorageWizardFormatProgress` en Settings. Arreglo en el device tree: se quitó esa línea del fstab (necesita escribir un `boot.img` nuevo).
+- **Riesgo encontrado y corregido:** el fstab de stock tenía `voldmanaged=sdcard0` sobre `11230000.msdc0` (la eMMC interna). El vold de AOSP N la mostraba como 16 avisos de "SD card corrupta" con opción de formatear (riesgo para preloader, nvram, etc.). Se quitó esa línea (`rootdir/fstab.mt6755`) y se escribió **solo `boot`** con el `boot.img` corregido (SHA-256 `7e5ef3f9…`, leído de vuelta igual antes de reiniciar; boot anterior respaldado en `intento3/boot-intento3-antes.img`, `907ff68d…`). Resultado: `sm list-disks` vacío, sin avisos, `/data` ext4 sin cifrar. La línea de la microSD (`11240000.msdc1`) sigue, pero no se probó porque el teléfono no tiene microSD.
+
+**Cámara (diagnóstico de Neon, `~/android/fase3-logs/neon-camara.md`).** `cameraserver` abortaba con `stack corruption detected` en `ioctl+66`, llamado desde `ImgSensorDrv::getResolution`. El driver del sensor del kernel stock atiende `KDIMGSENSORIOC_X_GETRESOLUTION` de procesos de 32 bits con `compat_alloc_user_space(8)` y escribe 16 bytes, que pisan el canario de pila del `ioctl()` de Nougat. Arreglo:
+- `shims/libshim_ioctl.S`: `e36io()` reserva 64 bytes de colchón y llama a `__ioctl`.
+- `extract-files.sh`: renombra el import `ioctl` → `e36io` en `lib/libcam.halsensor.so` (idempotente).
+- `LINKER_FORCED_SHIM_LIBS`: `/system/lib/libcam.halsensor.so|libshim_ioctl.so`.
+
+Se aplicó por `adb remount`: nuevo `linker` de 32 bits (reemplazado con `mv`, no en sitio), blob renombrado y shim. Los originales con SHA-256 están en `intento3/camara-originales/`. El contador del shim marcó 60 llamadas dentro de `cameraserver`, que ya no se cae y lista 2 cámaras. Pendiente: abrir la cámara (`-19` en el open del HAL3 de MTK).
 
 Logs: `~/android/fase3-logs/intento2/` (arranque OK, Wi-Fi, audio, capturas) e `~/android/fase3-logs/intento3/` (logcat, dmesg, crash, tombstones, `twrp-install.log`, `boot-fstabfix.img`). Builds: `build-intento3.log`, `build-intento3b.log` y `build-intento3-bootfix.log`.
 

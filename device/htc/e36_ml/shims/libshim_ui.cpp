@@ -22,6 +22,9 @@
 #define LOG_TAG "libshim_ui"
 
 #include <stdint.h>
+#include <new>
+#include <string>
+#include <ui/GraphicBuffer.h>
 #include <ui/GraphicBufferMapper.h>
 #include <ui/Fence.h>
 #include <ui/Rect.h>
@@ -42,7 +45,9 @@ void _ZN7android19GraphicBufferMapper4lockEPK13native_handleiRKNS_4RectEPPv(
 
 /*
  * Puente para GraphicBuffer::GraphicBuffer(uint32_t, uint32_t, PixelFormat, uint32_t)
- * usado por bibliotecas multimedia/cámara de MTK compiladas contra Marshmallow.
+ * (firma de Marshmallow) usado por libcam_utils, libcam.client, libcam.camnode,
+ * libmtk_mmutils y libMtkOmxVenc. En Nougat el constructor lleva además
+ * std::string requestorName; se construye en sitio con el de 5 argumentos.
  */
 void _ZN7android13GraphicBufferC1Ejjij(
         void *instance, uint32_t inWidth, uint32_t inHeight,
@@ -51,12 +56,9 @@ void _ZN7android13GraphicBufferC1Ejjij(
 void _ZN7android13GraphicBufferC1Ejjij(
         void *instance, uint32_t inWidth, uint32_t inHeight,
         int32_t inFormat, uint32_t inUsage) {
-    (void)instance;
-    (void)inWidth;
-    (void)inHeight;
-    (void)inFormat;
-    (void)inUsage;
-    ALOGW("stub GraphicBuffer(w,h,fmt,usage) invocado; verificar en Fase 2 si se requiere delegar al constructor de 5 argumentos de Nougat");
+    new (instance) android::GraphicBuffer(inWidth, inHeight,
+            static_cast<android::PixelFormat>(inFormat), inUsage,
+            std::string("<Unknown>"));
 }
 
 } // extern "C"

@@ -1,10 +1,11 @@
 # Android fstab para HTC One A9s (htc_e36_ml_uhl, MT6755)
 # Adaptado del fstab.mt6755 real de Telcel 1.01.600.1 para LineageOS 14.1:
 # - Se retira 'verify' en /system (dm-verity incompatible con system.img personalizado)
-# - Se cambia 'forceencrypt=' a 'encryptable=' en /data para permitir bring-up sin cifrado forzado
+# - Fase 3: se retira el cifrado de /data (ni forceencrypt ni encryptable) durante el bring-up:
+#   así init/vold nunca leen ni escriben la llave vieja de Android 6 en la partición metadata
 
 /dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/system       /system      ext4 ro wait
-/dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/userdata     /data        ext4 noatime,nosuid,nodev,noauto_da_alloc,discard,errors=panic wait,check,resize,encryptable=/dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/metadata
+/dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/userdata     /data        ext4 noatime,nosuid,nodev,noauto_da_alloc,discard,errors=panic wait,check,resize
 /dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/cache        /cache       ext4 noatime,nosuid,nodev,noauto_da_alloc,discard wait,check,formattable
 /dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/protect1     /protect_f   ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check,formattable
 /dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/protect2     /protect_s   ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check,formattable
@@ -12,7 +13,9 @@
 /dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/persist      /persist     ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check,formattable
 /dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/frp          /persistent  emmc defaults defaults
 
-/devices/mtk-msdc.0/11230000.msdc0*                                auto         vfat defaults voldmanaged=sdcard0:auto
+# Fase 3: se quitó voldmanaged=sdcard0 sobre 11230000.msdc0: es la eMMC interna.
+# El vold de MTK (Android 6) la trataba aparte; el de AOSP N la exponía como "SD
+# corrupta" con opción de formatear (riesgo de borrar preloader/nvram/etc.).
 /devices/mtk-msdc.0/11240000.msdc1*                                auto         vfat defaults voldmanaged=ext_sd:auto,encryptable=userdata
 /devices/soc/11270000.usb3_xhci*                                   auto         vfat defaults voldmanaged=usb:auto
 

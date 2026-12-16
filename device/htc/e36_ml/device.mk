@@ -18,13 +18,20 @@ PRODUCT_PACKAGES += \
     init.mt6755.usb.rc \
     init.project.rc \
     init.modem.rc \
+    init.e36_ml.perms.rc \
     ueventd.mt6755.rc
 
 # Shims de compatibilidad para blobs Android 6.0 -> LineageOS 14.1
+# libion de AOSP: lo requieren gralloc/hwcomposer/libGLES_mali/libion_mtk (DT_NEEDED)
+PRODUCT_PACKAGES += \
+    libion
+
 PRODUCT_PACKAGES += \
     libshim_xlog \
     libshim_audio \
-    libshim_ui
+    libshim_ui \
+    libshim_icu \
+    libshim_ifc
 
 # Audio / Media / Wi-Fi / Conectividad base de AOSP/LineageOS 14.1
 PRODUCT_PACKAGES += \
@@ -65,9 +72,20 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.wifi.direct.xml:system/etc/permissions/android.hardware.wifi.direct.xml \
     frameworks/native/data/etc/handheld_core_hardware.xml:system/etc/permissions/handheld_core_hardware.xml
 
+# Fase 3: teclas capacitivas, botones del audífono y touch (de stock)
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/keylayout/himax-touchscreen-cap.kl:system/usr/keylayout/himax-touchscreen-cap.kl \
+    $(LOCAL_PATH)/configs/keylayout/ACCDET.kl:system/usr/keylayout/ACCDET.kl \
+    $(LOCAL_PATH)/configs/idc/himax-touchscreen.idc:system/usr/idc/himax-touchscreen.idc
+
 # Configuración EGL (instalada vía BOARD_EGL_CFG en BoardConfig.mk)
 
 # Propiedades de sistema
+# Fase 3: no precargar GL en zygote; libGLES_mali deja abierto /proc/ged y
+# zygote aborta con "Not whitelisted : /proc/ged" (fd_utils-inl.h).
+PRODUCT_PROPERTY_OVERRIDES += \
+    ro.zygote.disable_gl_preload=1
+
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.sf.lcd_density=320 \
     ro.opengles.version=196608 \

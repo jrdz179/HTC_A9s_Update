@@ -13,6 +13,10 @@ TARGET_BOOTLOADER_BOARD_NAME := mt6755
 TARGET_NO_BOOTLOADER := true
 BOARD_VENDOR := htc
 
+# OTA assert (Fase 3): el ZIP debe instalarse tanto desde el sistema (ro.product.device
+# = htc_e36_ml_uhl, ver lineage.mk) como desde TWRP e36_ml de sabpprook (ro.product.device = e36_ml).
+TARGET_OTA_ASSERT_DEVICE := htc_e36_ml_uhl,e36_ml
+
 # Architecture (ARM64 + ARM32 multilib, Cortex-A53 confirmado en build.prop)
 TARGET_ARCH := arm64
 TARGET_ARCH_VARIANT := armv8-a
@@ -85,6 +89,9 @@ PRESENT_TIME_OFFSET_FROM_VSYNC_NS := 0
 # Audio (HAL propietario audio.primary.mt6755.so + TFA98xx + /dev/htc-acoustic)
 # Android 7.1.2 compila audioserver en 32 bits por defecto; mantenemos shims multilib.
 BOARD_USES_MTK_AUDIO := true
+# Fase 3: el HAL de MTK (Android 6) deja get_capture_position con basura y
+# audioserver se caía al grabar (patches/frameworks_av/0001).
+TARGET_AUDIO_HAL_NO_CAPTURE_POSITION := true
 
 # Wi-Fi (CONSYS_MT6755 / WMT + wpa_supplicant nl80211)
 # Nota: cm-14.1 no incluye libwifi-hal-mt66xx ni lib_driver_cmd_mt66xx por defecto;
@@ -115,19 +122,24 @@ USE_CAMERA_STUB := false
 # - libshim_xlog.so: resuelve __xlog_buf_printf y __htclog_init_mask (usados por casi todos los HALs)
 # - libshim_audio.so: resuelve los 8 métodos AudioSystem VoiceUnlock faltantes en AOSP 7.1.2
 # - libshim_ui.so: compatibilidad UI/Fence para blobs gráficos/OMX si se requiere en runtime
-TARGET_LD_SHIM_LIBS := \
-    /system/lib/liblog.so|libshim_xlog.so \
-    /system/lib64/liblog.so|libshim_xlog.so \
-    /system/lib/hw/audio.primary.mt6755.so|libshim_audio.so \
-    /system/lib64/hw/audio.primary.mt6755.so|libshim_audio.so \
-    /system/lib/libMtkOmxVdecEx.so|libshim_ui.so \
-    /system/lib64/hw/hwcomposer.mt6755.so|libshim_ui.so
+#   (Fase 3: también GraphicBuffer(w,h,fmt,usage) de M para cámara y libMtkOmxVenc)
+# Fase 3: cm-14.1 solo lee LINKER_FORCED_SHIM_LIBS (bionic/linker/Android.mk), que se
+# compila dentro del linker; TARGET_LD_SHIM_LIBS se ignoraba y ningún shim se cargaba.
+# Formato: ruta|shim separados por ':' (el linker también acepta espacios).
+LINKER_FORCED_SHIM_LIBS := /system/lib/liblog.so|libshim_xlog.so:/system/lib64/liblog.so|libshim_xlog.so:/system/lib/hw/audio.primary.mt6755.so|libshim_audio.so:/system/lib64/hw/audio.primary.mt6755.so|libshim_audio.so:/system/lib/libMtkOmxVdecEx.so|libshim_ui.so:/system/lib64/hw/hwcomposer.mt6755.so|libshim_ui.so:/system/lib/libaudio_param_parser.so|libshim_icu.so:/system/lib64/libaudio_param_parser.so|libshim_icu.so:/system/bin/mtk_agpsd|libshim_icu.so:/system/lib/mtk-ril.so|libshim_ifc.so:/system/lib64/mtk-ril.so|libshim_ifc.so:/system/bin/thermal|libshim_ifc.so:/system/lib/libcam_utils.so|libshim_ui.so:/system/lib/libcam.client.so|libshim_ui.so:/system/lib/libcam.camnode.so|libshim_ui.so:/system/lib/libmtk_mmutils.so|libshim_ui.so:/system/lib/libMtkOmxVenc.so|libshim_ui.so
 
 # Recovery
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/rootdir/fstab.mt6755
 BOARD_HAS_LARGE_FILESYSTEM := true
 BOARD_HAS_NO_SELECT_BUTTON := true
 BOARD_SUPPRESS_SECURE_ERASE := true
+
+# SELinux: el kernel stock 3.18.22 (era M) anuncia policydb v30, pero con el formato
+# de ioctl viejo de Android (no el "xperms" que escribe el checkpolicy de Nougat). Con
+# la v30 de N el arranque falla en init ("SELinux: avtab: invalid type or class" ->
+# "failed to load policy" -> "Security failure; rebooting into recovery mode"), visto
+# en pstore en la Fase 3. Con v29 se descartan las reglas allowxperm y el kernel la carga.
+POLICYVERS := 29
 
 # SELinux (kernel stock soporta policydb v30, compatible con Nougat;
 # se inicia en permissive en Fase 2 y se endurece tras validar hardware)
@@ -136,6 +148,18 @@ BOARD_SUPPRESS_SECURE_ERASE := true
 # Compatibilidad de compilación con blobs prebuilt antiguos
 TARGET_NEEDS_PLATFORM_TEXT_RELOCATIONS := true
 MALLOC_SVELTE := false
+
+# Bring-up Fase 3 (solo userdebug/eng): ADB activo desde el primer arranque y sin
+# autorización RSA, para poder sacar logcat/dmesg aunque no haya pantalla.
+# vendor/cm/config/common.mk añade ro.adb.secure=1 y uniq-pairs-by-first-component
+# conserva el PRIMER valor, por eso se antepone aquí (BoardConfig se evalúa después
+# de la configuración de producto). Retirar antes de una compilación "user".
+ifneq ($(TARGET_BUILD_VARIANT),user)
+ADDITIONAL_DEFAULT_PROPERTIES := \
+    ro.adb.secure=0 \
+    persist.sys.usb.config=mtp,adb \
+    $(ADDITIONAL_DEFAULT_PROPERTIES)
+endif
 
 # Incluir BoardConfig del árbol vendor generado por extract-files.sh (si existe)
 -include vendor/htc/e36_ml/BoardConfigVendor.mk

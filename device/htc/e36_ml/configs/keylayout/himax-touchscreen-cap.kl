@@ -1,0 +1,6 @@
+# Teclas capacitivas del HTC One A9s (himax-touchscreen-cap).
+# Stock solo mapeaba BACK y APP_SWITCH; el driver también anuncia KEY_HOME (102),
+# que Generic.kl convierte en MOVE_HOME (mover cursor). Aquí va a HOME.
+key 102  HOME		VIRTUAL
+key 158  BACK		VIRTUAL
+key 580  APP_SWITCH	VIRTUAL

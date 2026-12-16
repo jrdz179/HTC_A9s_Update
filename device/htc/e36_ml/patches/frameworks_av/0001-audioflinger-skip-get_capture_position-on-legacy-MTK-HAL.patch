@@ -1,0 +1,34 @@
+diff --git a/services/audioflinger/Android.mk b/services/audioflinger/Android.mk
+index 886421516..84adebe28 100644
+--- a/services/audioflinger/Android.mk
++++ b/services/audioflinger/Android.mk
+@@ -106,6 +106,11 @@ LOCAL_CFLAGS += -DSTATE_QUEUE_INSTANTIATIONS='"StateQueueInstantiations.cpp"'
+ LOCAL_CFLAGS += -fvisibility=hidden
+ 
+ LOCAL_CFLAGS += -Werror -Wall
++
++# HALs de audio MTK de Android 6 sin get_capture_position válido
++ifeq ($(TARGET_AUDIO_HAL_NO_CAPTURE_POSITION),true)
++    LOCAL_CFLAGS += -DNO_HAL_CAPTURE_POSITION
++endif
+ # DOLBY_START
+ ifeq ($(strip $(DOLBY_ENABLE)),true)
+     LOCAL_CFLAGS += $(dolby_cflags)
+diff --git a/services/audioflinger/Threads.cpp b/services/audioflinger/Threads.cpp
+index 5c3726327..ac96f20a9 100644
+--- a/services/audioflinger/Threads.cpp
++++ b/services/audioflinger/Threads.cpp
+@@ -6466,8 +6466,13 @@ reacquire_wakelock:
+         mTimestamp.mTimeNs[ExtendedTimestamp::LOCATION_SERVER] = systemTime();
+ 
+         // Update server timestamp with kernel stats
++#ifdef NO_HAL_CAPTURE_POSITION
++        // The legacy HAL leaves get_capture_position uninitialized (non-null garbage).
++        if (false) {
++#else
+         if (mInput->stream->get_capture_position != nullptr
+                 && mPipeSource.get() == nullptr /* don't obtain for FastCapture, could block */) {
++#endif
+             int64_t position, time;
+             int ret = mInput->stream->get_capture_position(mInput->stream, &position, &time);
+             if (ret == NO_ERROR) {

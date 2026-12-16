@@ -1,6 +1,6 @@
 # Plan Técnico: Portabilidad de Android 7.1.2 (LineageOS 14.1) al HTC One A9s (Telcel)
 
-> **Estado actual (Fase 2 completada):** Compilación completa de LineageOS 14.1 (`cm-14.1`, Android 7.1.2, `NJH47F`) exitosa para `lineage_e36_ml-userdebug`: `boot.img`, `system.img`, `recovery.img` y ZIP flasheable `lineage-14.1-20261215-UNOFFICIAL-e36_ml.zip` generados fuera del repo Git en `~/android/lineage-14.1/out/target/product/e36_ml/`. **No se ha flasheado ni modificado el teléfono.**
+> **Estado actual (Fase 3, 2026-12-15):** LineageOS 14.1 (`14.1-20261216-UNOFFICIAL-e36_ml`, intento 3) **instalado y arrancando** en el teléfono hasta el escritorio. Funcionan pantalla, touch, teclas capacitivas, ADB, Wi-Fi, bocina, micrófono y sensores. No funcionan datos móviles/llamadas ni cámara. Detalle en la sección 6.2.
 
 ---
 
@@ -188,4 +188,74 @@ El paquete `lineage-14.1-20261215-UNOFFICIAL-e36_ml.zip` está listo para la pri
 2. Hacer Wipe de `/data` y `/cache` (sin tocar `nvram`/`persist`/`proinfo`/`protect1`/`protect2`).
 3. Instalar `lineage-14.1-20261215-UNOFFICIAL-e36_ml.zip` vía `adb sideload` o memoria interna y capturar `adb logcat` + `dmesg` del primer arranque (en `permissive`, `userdebug` con ADB habilitado).
 4. En caso de bootloop o fallo, restaurar inmediatamente `boot.img` y `system.img` desde el respaldo verificado de 24 particiones.
+
+
+---
+
+## 6. Fase 3: instalación de prueba en el teléfono
+
+### 6.1 Ruta de regreso a Android 6, escrita antes de flashear
+
+**Qué hay en el disco (fuera del repo):** `~/Documents/Projects/HTC_One_A9s_Android_7/respaldo-telcel-1.01.600.1/`
+- Las 24 particiones de la Fase 1 pasan `sha256sum -c SHA256SUMS`.
+- Antes de borrar se añadieron, en solo lectura desde TWRP en RAM: `userdata.img` (25 GiB, cifrado de stock), `metadata.img` (llave de cifrado de `/data`), `cache.img`, `frp.img`, `keystore.img` y `oemkeystore.img`. Su SHA-256 se calculó **en el teléfono** y en la PC, y quedó en `SHA256SUMS-fase3`.
+- TWRP usado: `~/Documents/Projects/HTC_One_A9s_Android_7/recovery/twrp-3.2.1-0-e36_ml_unofficial.img`, SHA-256 `956de859f5caa06cc535ff400e92508a4d567959d653b29cd8df55553356a251`.
+
+**Qué se escribe en la Fase 3:** solo `boot` y `system`, mediante el ZIP. `userdata` y `cache` se formatean con `mke2fs` desde TWRP. **No** se usa *Format Data* de TWRP, porque también borra la llave en `metadata`. `recovery` se queda con el de stock. El resto de las particiones no se tocan.
+
+**Pasos para regresar a Android 6.** Ya están probados el arranque de TWRP en RAM, la lectura con `dd` y la escritura con `adb exec-in … dd of=`:
+- `cache` se formateó con `make_ext4fs` (SHA-256 `dd8d2a95…`);
+- luego se restauró desde `cache.img`;
+- el SHA-256 en el teléfono volvió a `21a5f0cc…`, idéntico al respaldo.
+
+Antes de instalar, `boot` y `system` en el teléfono coincidían con el respaldo (`8c6d3de4…` y `1dcf8289…`).
+1. Llevar el teléfono a **Bootloader Mode**:
+   - si ADB responde, con `adb reboot bootloader`;
+   - si no, a mano: mantener Encendido + Volumen abajo hasta *Download Mode* y luego `fastboot reboot-bootloader`.
+2. Arrancar TWRP en RAM: `fastboot boot twrp-3.2.1-0-e36_ml_unofficial.img`.
+3. Escribir las imágenes de stock con `dd` por ADB (`D=/dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name`):
+   ```bash
+   for p in boot system userdata cache; do
+     adb shell "umount /$p /data /sdcard 2>/dev/null"
+     adb exec-in "dd of=$D/$p bs=1048576" < respaldo-telcel-1.01.600.1/$p.img   # adb >= 1.0.36 (shell v2)
+     adb shell "sha256sum $D/$p"   # debe coincidir con SHA256SUMS / SHA256SUMS-fase3
+   done
+   ```
+   - Para devolver `/data` a como estaba se necesita también `metadata.img`, pero solo si su SHA-256 en el teléfono ya no coincide (en esta fase no se escribe).
+   - Plan B si falla la escritura de `userdata`: formatear `userdata` con `mke2fs -t ext4`. Android 6 lo vuelve a cifrar en el primer arranque, igual que después del desbloqueo; solo se pierden las apps de Telcel/Gameloft que ya venían.
+4. `adb reboot`: Android 6 stock (`1.01.600.1`) arranca con `verifiedbootstate=orange`.
+
+### 6.2 Resultados reales de la Fase 3
+
+**Intento 1** (`lineage-14.1-20261215`): bucle de arranque. La sepolicy v30 de Nougat no carga en el kernel stock 3.18.22 (logs en `~/android/fase3-logs/intento1-captura2/`).
+
+**Intento 2** (instalado con format de `userdata`/`cache`): `POLICYVERS := 29` + parche de xperms (`patches/system_sepolicy/0001`), `LINKER_FORCED_SHIM_LIBS` (cm-14.1 ignora `TARGET_LD_SHIM_LIBS`), `libion`, 82 blobs que faltaban, `libshim_icu`, `libshim_ifc`, fstab sin `encryptable=metadata`, sin keystore HW y servicio `charger`. Arrancaba hasta zygote, que abortaba. Se terminó de arreglar en caliente (`adb root` + `adb remount`, sin reflashear):
+
+| Síntoma | Causa | Arreglo (ya en el device tree) |
+|---|---|---|
+| zygote64 aborta: `Not whitelisted : /proc/ged` | la precarga de GL abre `/proc/ged` (libGLES_mali) | `ro.zygote.disable_gl_preload=1` (`device.mk`) |
+| procesos de 32 bits: `cannot locate symbol "__pthread_gettid"` (libvcodecdrv, libMtkOmxVdecEx, libmtkjpeg) | N exporta el símbolo como `LIBC_PRIVATE` y el blob pide `@LIBC` | `shims/libshim_pthread.c`, compilado dentro de `libshim_xlog` (ya forzado sobre `liblog.so`) |
+| system_server se queda en `phase 100`; `hwcomposer: Failed to open display device: Permission denied` | `/dev/mtk_disp_mgr`, `/dev/sw_sync`, etc. quedaban `root:root 0600`: faltaban los chmod/chown de stock | `rootdir/etc/init.e36_ml.perms.rc` → `/system/etc/init/` (418 líneas de permisos de `/dev`, `/sys` y `/proc` del init de stock) |
+| audioserver se cae al grabar (`RecordThread::threadLoop`, salto a heap) | el HAL MTK de Android 6 deja `get_capture_position` con basura | `patches/frameworks_av/0001` + `TARGET_AUDIO_HAL_NO_CAPTURE_POSITION := true` |
+| el asistente de configuración se relanzaba en cada HOME (parpadeo) | se saltó el asistente con `settings put`, pero su actividad HOME seguía activa | en el teléfono: `pm disable com.cyanogenmod.setupwizard/.SetupWizardActivity` (lo mismo que hace el asistente al terminar normalmente) |
+| la tecla capacitiva HOME no hacía nada | el driver manda `KEY_HOME` (102) y `Generic.kl` lo mapea a `MOVE_HOME` | `configs/keylayout/himax-touchscreen-cap.kl` (+ `ACCDET.kl` y `himax-touchscreen.idc` de stock) |
+
+Respaldo del intento 2 funcional (antes del intento 3): `~/android/fase3-logs/intento2-funcional/{boot,system}.img`, SHA-256 `d6c4d1c5…` y `623c9aea…`, iguales a los calculados en el teléfono.
+
+**Intento 3** (`lineage-14.1-20261216-UNOFFICIAL-e36_ml.zip`, SHA-256 `1ad0033d…`): compilado con todo lo anterior y con el shim de cámara (`GraphicBuffer(w,h,fmt,usage)` de M en `libshim_ui`, forzado sobre libcam_utils, libcam.client, libcam.camnode, libmtk_mmutils y libMtkOmxVenc). Se instaló solo `boot` y `system` con TWRP en RAM (`twrp install`), **sin formatear data**. Arranca (`sys.boot_completed=1`) y conserva los datos y la red Wi-Fi.
+
+Verificado por ADB en el intento 3:
+- **Pantalla:** escritorio Trebuchet estable (8 capturas seguidas sin alternar), hwcomposer y vsync OK.
+- **Touch y teclas:** `himax-touchscreen` como `touchScreen` 720x1280. HOME, BACK y APP_SWITCH probados inyectando eventos en `/dev/input/event10`.
+- **ADB:** `adb root` y `remount` funcionan (userdebug).
+- **Wi-Fi:** escanea 2.4 y 5 GHz; conectado a la red del dueño (WPA2-PSK, 5 GHz, RSSI −45, 135 Mbps). Obtiene IP por DHCP, ping 0 % de pérdida y HTTP 204/200. La descarga fue lenta (~13 KB/s), sin comparar en la misma red. Se reconecta solo al reiniciar.
+- **Audio:** prueba con `app_process` (AudioTrack + AudioRecord, `tools/fase3-audiotest/`): un tono de 1 kHz por la bocina (salida SPEAKER) se capta en el micrófono con RMS ≈ 17 000–20 000; en silencio, RMS ≈ 85. Goertzel 1 kHz ≈ 10 600 contra < 3 en 700/1300 Hz.
+- **Sensores:** 7 sensores (BMA253, CM36282 proximidad/luz, AKM09916 brújula + virtuales); el acelerómetro da ≈ 9.7 m/s² en Z.
+- **No funciona:**
+  - **datos móviles y llamadas:** `ril-daemon` (rild de AOSP) se reinicia en bucle con `RIL_Init not defined or exported in mtk-ril.so`. El de MediaTek (`ril-daemon-mtk`/`mtkrild`, que arranca `gsm0710muxd`) no llega a arrancar, y el framework usaría `RIL.java` de AOSP sin la clase RIL de MediaTek.
+  - **cámara:** el HAL ya carga, pero `cameraserver` aborta con `stack corruption detected` en `ioctl()` desde `ImgSensorDrv::getResolution` (libcam.halsensor.so). Pregunta enviada a Neon; tombstones en `~/android/fase3-logs/intento3/tombstones/`.
+  - **batería:** el kernel reporta nivel fijo en 50 % y `usb online=0`.
+- **Riesgo encontrado y mitigado:** el fstab de stock tenía `voldmanaged=sdcard0` sobre `11230000.msdc0` (la eMMC interna). El vold de AOSP N la mostraba como 16 "SD card corrupta" con opción de formatear. Mitigación en el teléfono: `pm disable` de `StorageWizardInit`, `StorageWizardFormatConfirm` y `StorageWizardFormatProgress` en Settings. Arreglo en el device tree: se quitó esa línea del fstab (necesita escribir un `boot.img` nuevo).
+
+Logs: `~/android/fase3-logs/intento2/` (arranque OK, Wi-Fi, audio, capturas) e `~/android/fase3-logs/intento3/` (logcat, dmesg, crash, tombstones, `twrp-install.log`, `boot-fstabfix.img`). Builds: `build-intento3.log`, `build-intento3b.log` y `build-intento3-bootfix.log`.
 

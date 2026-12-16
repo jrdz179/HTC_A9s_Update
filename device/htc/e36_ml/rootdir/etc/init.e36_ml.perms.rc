@@ -440,3 +440,19 @@ on boot
     chown system /dev/ttyGS1
     chown bluetooth radio /dev/ttyGS2
     chmod 0660 /dev/ttyGS2
+
+# Fase 6: LED de notificación (verde y ámbar), como en stock (init.rc:616-629).
+# Sin esto, liblights (system) no puede escribir y el LED no enciende.
+on boot
+    chown system system /sys/class/leds/green/brightness
+    chown system system /sys/class/leds/green/blink
+    chown system system /sys/class/leds/green/off_timer
+    chown system system /sys/class/leds/amber/brightness
+    chown system system /sys/class/leds/amber/blink
+    chown system system /sys/class/leds/amber/off_timer
+    chown system system /sys/class/leds/indicator/ModeRGB
+    chown system system /sys/class/leds/indicator/off_timer
+    chmod 0660 /sys/class/leds/amber/brightness
+    chmod 0660 /sys/class/leds/amber/blink
+    chmod 0660 /sys/class/leds/green/brightness
+    chmod 0660 /sys/class/leds/green/blink

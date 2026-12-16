@@ -9,6 +9,11 @@ ro.sf.hwrotation=0
 ro.opengles.version=196608
 ro.hwui.renderer.disable_opaque=true
 
+# Fase 6: PQ (calidad de imagen) de MTK, como en stock
+ro.mtk_pq_support=2
+ro.mtk_pq_color_mode=1
+ro.mtk_deinterlace_support=1
+
 # Storage (kernel 3.18.22 usa FUSE, no sdcardfs)
 persist.fuse_sdcard=true
 ro.usb_host=1

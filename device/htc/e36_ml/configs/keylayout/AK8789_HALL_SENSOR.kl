@@ -1,0 +1,7 @@
+# Sensor Hall AK8789 (funda con imán) del HTC One A9s.
+# Stock (Android 6, framework de HTC) trae:
+#   key 251   HALL_N_POLE
+#   key 252   HALL_S_POLE
+# Esas etiquetas son propias de HTC y no existen en Nougat (InputEventLabels.h);
+# si se dejan, el parser rechaza todo el archivo. Se dejan comentadas hasta
+# decidir a qué acción mapear la funda.

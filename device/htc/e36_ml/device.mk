@@ -4,6 +4,9 @@
 
 LOCAL_PATH := device/htc/e36_ml
 
+# Fase 6: overlay del framework (brillo automático, teclas, Wi-Fi 5 GHz)
+DEVICE_PACKAGE_OVERLAYS += $(LOCAL_PATH)/overlay
+
 # Pantalla HD 720p (xhdpi, 320 dpi confirmado en build.prop)
 PRODUCT_AAPT_CONFIG := normal
 PRODUCT_AAPT_PREF_CONFIG := xhdpi
@@ -61,8 +64,6 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.camera.front.xml:system/etc/permissions/android.hardware.camera.front.xml \
     frameworks/native/data/etc/android.hardware.fingerprint.xml:system/etc/permissions/android.hardware.fingerprint.xml \
     frameworks/native/data/etc/android.hardware.location.gps.xml:system/etc/permissions/android.hardware.location.gps.xml \
-    frameworks/native/data/etc/android.hardware.nfc.xml:system/etc/permissions/android.hardware.nfc.xml \
-    frameworks/native/data/etc/android.hardware.nfc.hce.xml:system/etc/permissions/android.hardware.nfc.hce.xml \
     frameworks/native/data/etc/android.hardware.sensor.accelerometer.xml:system/etc/permissions/android.hardware.sensor.accelerometer.xml \
     frameworks/native/data/etc/android.hardware.sensor.compass.xml:system/etc/permissions/android.hardware.sensor.compass.xml \
     frameworks/native/data/etc/android.hardware.sensor.light.xml:system/etc/permissions/android.hardware.sensor.light.xml \
@@ -73,13 +74,18 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.usb.host.xml:system/etc/permissions/android.hardware.usb.host.xml \
     frameworks/native/data/etc/android.hardware.wifi.xml:system/etc/permissions/android.hardware.wifi.xml \
     frameworks/native/data/etc/android.hardware.wifi.direct.xml:system/etc/permissions/android.hardware.wifi.direct.xml \
+    frameworks/native/data/etc/android.software.midi.xml:system/etc/permissions/android.software.midi.xml \
     frameworks/native/data/etc/handheld_core_hardware.xml:system/etc/permissions/handheld_core_hardware.xml
+
+# Fase 6: NFC no se anuncia (android.hardware.nfc / .hce) porque falta el HAL
+# nfc_nci.pn54x y la app NfcNci. Ver PLAN, sección 9.
 
 # Fase 3: teclas capacitivas, botones del audífono y touch (de stock)
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/keylayout/himax-touchscreen-cap.kl:system/usr/keylayout/himax-touchscreen-cap.kl \
     $(LOCAL_PATH)/configs/keylayout/ACCDET.kl:system/usr/keylayout/ACCDET.kl \
     $(LOCAL_PATH)/configs/keylayout/fp_irq.kl:system/usr/keylayout/fp_irq.kl \
+    $(LOCAL_PATH)/configs/keylayout/AK8789_HALL_SENSOR.kl:system/usr/keylayout/AK8789_HALL_SENSOR.kl \
     $(LOCAL_PATH)/configs/idc/himax-touchscreen.idc:system/usr/idc/himax-touchscreen.idc
 
 # Fase 5: perfiles de grabación para las 2 cámaras (stock no trae media_profiles.xml)
@@ -94,20 +100,8 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.zygote.disable_gl_preload=1
 
-PRODUCT_PROPERTY_OVERRIDES += \
-    ro.sf.lcd_density=320 \
-    ro.opengles.version=196608 \
-    persist.fuse_sdcard=true \
-    wifi.interface=wlan0 \
-    wifi.direct.interface=p2p0 \
-    wifi.tethering.interface=ap0 \
-    mediatek.wlan.chip=CONSYS_MT6755 \
-    mediatek.wlan.module.postfix=_consys_mt6755 \
-    rild.libpath=mtk-ril.so \
-    rild.libargs=-d /dev/ttyC0 \
-    ro.telephony.sim.count=1 \
-    persist.radio.multisim.config=ss \
-    ro.telephony.default_network=9
+# Fase 6: el resto de las props (pantalla, Wi-Fi, RIL) vive solo en system.prop;
+# antes estaban repetidas aquí con los mismos valores.
 
 # Incluir blobs propietarios generados localmente por extract-files.sh
 $(call inherit-product-if-exists, vendor/htc/e36_ml/e36_ml-vendor.mk)

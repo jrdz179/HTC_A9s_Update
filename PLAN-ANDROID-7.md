@@ -1,6 +1,6 @@
 # Plan Técnico: Portabilidad de Android 7.1.2 (LineageOS 14.1) al HTC One A9s (Telcel)
 
-> **Estado actual (Fase 5, 2026-12-16):** LineageOS 14.1 instalado y arrancando hasta el escritorio. Funcionan pantalla, touch, teclas, ADB, Wi-Fi, bocina, micrófono, sensores, **batería/carga** (nivel real, Charging por USB, voltaje correcto) y la **política térmica de stock**. No funcionan datos móviles/llamadas; la cámara enumera las 2 cámaras pero no abre. Detalle en las secciones 6.2 y 7.
+> **Estado actual (Fase 5, 2026-12-16):** LineageOS 14.1 instalado y arrancando hasta el escritorio. Funcionan pantalla, touch, teclas, ADB, Wi-Fi, bocina, micrófono, sensores, **batería/carga** (nivel real, Charging por USB, voltaje correcto) y la **política térmica de stock**. Funciona la **cámara** (trasera y frontal, vista previa y foto). No funcionan datos móviles ni llamadas. Detalle en las secciones 6.2 y 7.
 
 ---
 
@@ -327,3 +327,28 @@ Verificado después de reiniciar:
 - `tzbts` con `mtk-cl-shutdown00`, `mtk-cl-cam00` y `mtk-cl-adp-fps`.
 
 Comparación en `proc-thermal-antes.txt` y `proc-thermal-despues.txt`. Queda pendiente el `htc_thermal` de stock (`thermal_manager.sh`): solo se activa cuando una app de HTC fija `htc.thermal_table`, y en LineageOS no hay ninguna que lo haga.
+
+### 8.2 Cámara
+
+Diagnóstico de Neon: `~/android/fase4-logs/camara/neon-camara2.md`. Aplicación y logs: `~/android/fase5-logs/camara/` (`claude-camara-fase5.md`).
+
+| Síntoma | Causa | Arreglo |
+|---|---|---|
+| `open` → `-19` (`-ENODEV`) en HAL1 y HAL3, sin errores en logcat | `CamDeviceManagerBase::getPlatform()` hace `dlopen("libcam_platform.so")`, y falla porque faltan 17 símbolos de `android::CameraParameters_EXT` (extensión de HTC en la `libcamera_client.so` de M). Los importan `libcam.device1`, `libcam.paramsmgr`, `libcam.client` y `libcam.camadapter`, y `libcam_platform` enlaza `device1` y `device3` con `BIND_NOW` | `shims/libshim_camera.cpp` (32 bits) forzado sobre `/system/lib/libcamera_client.so` (requiere un `linker` de 32 bits nuevo) |
+| los HALs de HTC/MTK no registran ni errores | `__htclog_init_mask` devolvía 0. Su firma real (desensamblada de la `liblog.so` de stock) es `(tag, index, unsigned char *cache)` | `libshim_xlog.c`: guarda y devuelve `0x18` (error + warning) |
+| Camera2 aborta: `Could not find supported video qualities` | stock no trae `media_profiles.xml`, y el perfil por defecto de N no cubre la cámara 1. `CamcorderProfile` se precarga en zygote: hay que reiniciar | `configs/media_profiles.xml`: 1080p, 720p y 480p en H.264/AAC para las 2 cámaras, según `availableStreamConfigurations` |
+| `cameraserver` SIGSEGV en `libcamalgo TsfCore::Shading_TSF_int_gain` (`LscMgr2`), precedido de `calLscConfig u1XNum(0)` y `NVRAM ... Permission denied` | el HAL corre en `cameraserver` (uid 1047, sin grupo `system`) y no puede leer su calibración de `/nvdata/APCFG/APRDCL` (`root:system 0660`). En M corría en `mediaserver` con grupo `system` | `init.e36_ml.perms.rc` (`post-fs-data`): `chown root camera` solo en `CAMERA_3A`, `CAMERA_DEFECT`, `CAMERA_VERSION` y `HTC_CAMERA_MFG1`. No se cambian directorios ni el contenido |
+
+Revisado con `readelf` (script de cierre en el scratchpad; resultado en `cierre-con-shim*.txt`): `camera.mt6755.so`, `libcam_platform.so` y `mmsdk.mt6755.so`, más las bibliotecas que abren con `dlopen`, suman 148 bibliotecas. No falta ninguna biblioteca ni ningún símbolo. Sin el shim salen exactamente los 17 de Neon.
+
+Instalado por `adb remount`, con respaldo y SHA-256 de lo reemplazado (`originales/`): `linker` (32 bits), `libshim_xlog` (32 y 64), `init.e36_ml.perms.rc`, y además `libshim_camera.so` y `media_profiles.xml` nuevos. `linker64` se dejó igual, porque la regla nueva es solo de 32 bits.
+
+Antes de cambiar permisos en `/nvdata` se sacó un `dd` de solo lectura de `nvdata` y `nvram` (`nvdata-antes/`); `nvram` es idéntica al stock. También se guardó el SHA-256 de los 1123 archivos de `/nvdata`. Después de las pruebas, ningún contenido cambió.
+
+Al reiniciar, el módem reescribe solo `md/NVRAM/NVD_DATA/{MT80A103,MT80B103,UM04_020,UM05_019}` (`radio:radio`). Después del último arranque quedaron iguales al respaldo de stock.
+
+Verificado después de reiniciar, con la app Camera2:
+- vista previa y foto con la trasera (3008x4000) y la frontal (2560x1920);
+- `cameraserver` no se cae.
+
+Falta probar video, flash y enfoque con una escena real.

@@ -112,6 +112,18 @@ on post-fs
     chown system system /sys/power/thermal_monitor
 
 on post-fs-data
+    # Fase 5: el HAL de cámara corre en cameraserver (uid 1047, sin grupo
+    # system) y lee su calibración de la NVRAM: CAMERA_3A, CAMERA_DEFECT,
+    # CAMERA_VERSION y HTC_CAMERA_MFG1. Si no puede leerla, LscMgr2 queda con
+    # la tabla de shading en 0x0 y cameraserver muere en TsfCore (SIGSEGV).
+    # En stock el HAL corría en mediaserver con grupo system. Aquí solo se
+    # pasa el grupo de esos 4 archivos a camera; los directorios y el resto
+    # de /nvdata no se tocan.
+    chown root camera /nvdata/APCFG/APRDCL/CAMERA_3A
+    chown root camera /nvdata/APCFG/APRDCL/CAMERA_DEFECT
+    chown root camera /nvdata/APCFG/APRDCL/CAMERA_VERSION
+    chown root camera /nvdata/APCFG/APRDCL/HTC_CAMERA_MFG1
+
     chmod 0660 /dev/rfkill
     chown root system /dev/md32
     chmod 0440 /dev/md32

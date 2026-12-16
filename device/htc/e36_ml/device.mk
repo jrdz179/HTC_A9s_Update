@@ -79,6 +79,7 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/keylayout/himax-touchscreen-cap.kl:system/usr/keylayout/himax-touchscreen-cap.kl \
     $(LOCAL_PATH)/configs/keylayout/ACCDET.kl:system/usr/keylayout/ACCDET.kl \
+    $(LOCAL_PATH)/configs/keylayout/fp_irq.kl:system/usr/keylayout/fp_irq.kl \
     $(LOCAL_PATH)/configs/idc/himax-touchscreen.idc:system/usr/idc/himax-touchscreen.idc
 
 # Fase 5: perfiles de grabación para las 2 cámaras (stock no trae media_profiles.xml)

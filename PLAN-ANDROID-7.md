@@ -305,7 +305,7 @@ El `open` sigue devolviendo `-19` tanto con HAL3 (0x302) como forzando HAL1 (`de
 
 ---
 
-## 8. Fase 5: temperatura, RIL y cámara
+## 8. Fase 5: temperatura, RIL, cámara y botones
 
 ### 8.1 Temperatura
 
@@ -385,3 +385,27 @@ N 7.1 quita `mtp` de `persist.sys.usb.config` en cada arranque, así que el tel�
 Con MTP (`mtp,adb`) sale como `0bb4:0f90`. adb funciona en los dos casos si la PC tiene regla de udev para `18d1`. Se decidió no seguir con esto.
 
 **Cuidado:** no escribir `0` en `/sys/class/android_usb/android0/enable` desde una sesión de adb por USB. Corta la sesión antes de volver a habilitar el USB, y deja el teléfono sin USB hasta reiniciar.
+
+### 8.5 Botones: inicio, atrás y recientes
+
+**Qué es cada botón.** El botón de en medio es el **sensor de huella FPC** (`/sys/devices/fp_interrupt/id_pin` = 0), no una tecla del himax. El chip `himax-touchscreen-cap` (0-004b) solo tiene 2 canales (RX=2, TX=1). En stock, su `.kl` tiene solo `BACK` y `APP_SWITCH`: son las teclas capacitivas de los lados.
+
+**Cómo funciona el inicio en stock.** El kernel no genera la tecla por sí solo:
+
+1. `fingerprintd` carga `fingerprint.fpc.so`, que elige `init.htc.fp.sh` según `id_pin`.
+2. El HAL le pide al TEE Trustonic que espere el dedo: `mcDriverDaemon` (servicio `mobicore` de `init.trustonic.rc`) con el trustlet `0401…tlbin` de `/system/app/mcRegistry`.
+3. `htcReportFingerprintKey` (en `lib_fpc_tac_shared.so`) escribe un `EV_KEY 143` en el nodo evdev de `fp_irq`.
+4. `fp_irq.kl` de stock lo mapea a `FINGERPRINT`, una tecla propia del framework de HTC.
+
+En nuestro build no corren `mobicore` ni `fingerprintd`, y falta `mcRegistry`. Por eso una captura con `getevent` mientras el dueño presionaba el botón no mostró ningún evento de `fp_irq`, y `fp_interrupt` sigue en 0 en `/proc/interrupts`.
+
+**Aplicado (fase B):**
+- `etc/firmware/cs_HMX.img`, el firmware de las teclas capacitivas. Faltaba, y el driver lo pide al arrancar. Su cabecera, `CS_HIMAX8527E_1C,04,06`, es igual a lo que ya tiene el chip, así que el driver registra `[FW] Update Bypass` y no lo reprograma.
+- `configs/keylayout/fp_irq.kl` con `key 143 HOME`, listo para cuando la huella mande la tecla.
+- `qemu.hw.mainkeys=0` en `system.prop`: barra de navegación en pantalla. Se probó con `input tap` (2026-12-16): inicio y atrás regresan al launcher, y recientes abre `RecentsActivity`.
+
+Instalado por remount con sha256. El original de `build.prop` está en `~/android/fase5-logs/boton/originales/`.
+
+**Pendiente (fase A, aparte):** levantar el TEE (`mcDriverDaemon` y `mcRegistry`), `fingerprintd` y el HAL fpc. `mcDriverDaemon` usa `/persist/tee`. Antes de tocarlo hay un dd de solo lectura de `persist` (sha256 `b4908a7d…`) y una lista de `/persist` con sha256 en `~/android/fase5-logs/tee/persist-antes/`. Al comparar, solo puede cambiar `/persist/tee`.
+
+Logs: `~/android/fase5-logs/boton/`.

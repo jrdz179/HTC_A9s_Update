@@ -1,0 +1,6 @@
+# Botón de en medio (sensor de huella FPC/IDEX) del HTC One A9s.
+# El driver fp_irq manda KEY_WAKEUP (143) al tocar el sensor. En stock,
+# fp_irq.kl lo mapeaba a "FINGERPRINT", una tecla propia del framework de HTC
+# que funcionaba como inicio. En Nougat esa etiqueta no existe y Generic.kl
+# deja 143 como WAKEUP, que con la pantalla encendida no hace nada.
+key 143   HOME

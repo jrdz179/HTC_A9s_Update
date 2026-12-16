@@ -55,3 +55,8 @@ camera.disable_zsl_mode=1
 
 # FRP
 ro.frp.pst=/dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/frp
+
+# Fase 5: barra de navegación en pantalla. El botón de en medio (huella FPC) necesita
+# el TEE Trustonic + fingerprintd para mandar la tecla de inicio; mientras tanto,
+# inicio/atrás/recientes van por software.
+qemu.hw.mainkeys=0

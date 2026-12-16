@@ -178,6 +178,7 @@ bin/wifi2agps
 xbin/mnld
 etc/agps_profiles_conf2.xml
 etc/bluetooth/auto_pair_devlist.conf
+etc/firmware/cs_HMX.img
 etc/firmware/WIFI_RAM_CODE_6755
 etc/firmware/WMT_SOC.cfg
 etc/firmware/wifi_fw.cfg

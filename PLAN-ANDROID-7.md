@@ -352,3 +352,9 @@ Verificado después de reiniciar, con la app Camera2:
 - `cameraserver` no se cae.
 
 Falta probar video, flash y enfoque con una escena real.
+
+### 8.3 RIL y datos móviles
+
+Logs: `~/android/fase5-logs/ril/`.
+
+- **NVRAM del módem:** el módem (por `ccci_fsd`, como `radio:radio`) reescribe `/nvdata/md/NVRAM/NVD_DATA` en cada arranque. En las pruebas cambiaron `MT80A103`, `MT80B103`, `UM04_020` y `UM05_019`, y después del último arranque quedaron iguales al respaldo de stock del 15/12. Es comportamiento normal del módem, igual que en stock; no se restauran.

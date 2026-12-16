@@ -465,15 +465,23 @@ Auditoría en solo lectura (4 subagentes): `~/android/fase5-logs/auditoria/RESUM
 - **Arreglo de seccomp:** `seccomp/mediacodec-seccomp.policy` con `BOARD_SECCOMP_POLICY`. Se agrega a la política **arm**, porque media.codec es ELF32. Lleva:
   - `sched_getparam` (aprobado);
   - `fsync`, que apareció bloqueada al decodificar H.264 con `OMX.MTK.VIDEO.DECODER.AVC` (se anotó antes de agregarla).
+  - `sched_getscheduler`, que apareció en la prueba del dueño (ver abajo).
 - **Permisos:** en N los códecs corren en media.codec (uid `mediacodec`), no en mediaserver (uid `media`). Por eso `/dev/Vcodec`, `/dev/MTK_SMI` y `mem_bw_ctrl/concurrency_scenario` pasan a grupo `camera`; el dueño `media` se conserva.
 - **Verificado después de reiniciar:**
   - Video H.264 720p con `OMX.MTK.VIDEO.DECODER.AVC` (113 cuadros) y MP3 con `OMX.MTK.AUDIO.DECODER.MP3`.
   - 0 `blocked syscall`, 0 caídas de media.codec.
 - **Detalle conocido:** `media_codecs.xml` declara `OMX.dolby.ac3/ec3.decoder` sin lib (`InvalidComponentName` al arrancar). Es anterior a esta fase.
-- **Falta probar:** grabación de video (encoder `OMX.MTK.VIDEO.ENCODER.*`), que puede pedir más syscalls.
+- **Video de la cámara 1080p (prueba del dueño):** se grabó bien, pero Galería decía "Can't play video".
+  - **Causa:** al sacar la miniatura, el decodificador convierte el cuadro con MDP (`MtkOmxVdec::ConvertFrameToYV12` → `libdpframework` → `DpCommandRecorder::getPriority`). Eso llama `sched_getscheduler`, minijail la bloqueaba y mataba media.codec. Los 8 tombstones tenían la misma causa, incluido el de las 04:27 (miniatura de un ScreenRecord). La reproducción normal a superficie no pasa por ahí.
+  - **Arreglo:** `sched_getscheduler: 1` en la política. No se bajó la prioridad de los decodificadores MTK.
+  - **Verificado después de reiniciar:**
+    - Galería borrada y abierta: miniatura del video 1080p sin caída. El video se reproduce con `OMX.MTK.VIDEO.DECODER.AVC` hasta EOS.
+    - H.264 descargado (720p): se reproduce con el decodificador MTK.
+    - Grabación nueva 1080p H.264 Baseline con `OMX.MTK.VIDEO.ENCODER.AVC`: se grabó y se reproduce.
+    - 0 tombstones, 0 `blocked syscall`.
 
 ### 9.4 Para el dueño
 
 - GPS en exteriores.
-- Grabar un video con la cámara (encoder MTK).
+- ~~Grabar un video con la cámara (encoder MTK)~~: hecho (ver 9.3).
 - Brillo automático: activarlo en Ajustes > Pantalla.

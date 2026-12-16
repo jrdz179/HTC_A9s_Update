@@ -4,3 +4,5 @@
 sched_getparam: 1
 # OMX.MTK.VIDEO.DECODER.AVC llama fsync al decodificar (visto al reproducir H.264)
 fsync: 1
+# libdpframework (MDP, conversión de color al sacar miniaturas 1080p) llama sched_getscheduler
+sched_getscheduler: 1

@@ -2,6 +2,9 @@
 
 import init.project.rc
 import init.modem.rc
+# Fase 6: TEE Trustonic y huella (botón de en medio)
+import init.trustonic.rc
+import init.mt6755.fp.rc
 
 on early-init
     mount debugfs debugfs /sys/kernel/debug

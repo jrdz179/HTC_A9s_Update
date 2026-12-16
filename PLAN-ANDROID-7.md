@@ -1,6 +1,6 @@
 # Plan Técnico: Portabilidad de Android 7.1.2 (LineageOS 14.1) al HTC One A9s (Telcel)
 
-> **Estado actual (Fase 5, 2026-12-16):** LineageOS 14.1 instalado y arrancando hasta el escritorio. Funcionan pantalla, touch, teclas, ADB, Wi-Fi, bocina, micrófono, sensores, **batería/carga** (nivel real, Charging por USB, voltaje correcto) y la **política térmica de stock**. Funciona la **cámara** (trasera y frontal, vista previa y foto). No funcionan datos móviles ni llamadas. Detalle en las secciones 6.2 y 7.
+> **Estado actual (Fase 6, 2026-12-16):** LineageOS 14.1 instalado y arrancando hasta el escritorio. Funcionan pantalla, touch, ADB, Wi-Fi (2.4 y 5 GHz), bocina, micrófono, sensores y brújula, batería/carga, política térmica de stock, cámara (trasera y frontal), **los 3 botones físicos** (inicio en el sensor de huella vía TEE Trustonic, atrás y recientes capacitivos), brillo automático, LED de notificación y **códecs de hardware MTK** (video H.264 y MP3 probados). GPS arranca (falta probarlo en exteriores). No se usan datos móviles ni llamadas (decisión del dueño). Detalle en las secciones 6.2, 7, 8 y 9.
 
 ---
 
@@ -406,6 +406,74 @@ En nuestro build no corren `mobicore` ni `fingerprintd`, y falta `mcRegistry`. P
 
 Instalado por remount con sha256. El original de `build.prop` está en `~/android/fase5-logs/boton/originales/`.
 
-**Pendiente (fase A, aparte):** levantar el TEE (`mcDriverDaemon` y `mcRegistry`), `fingerprintd` y el HAL fpc. `mcDriverDaemon` usa `/persist/tee`. Antes de tocarlo hay un dd de solo lectura de `persist` (sha256 `b4908a7d…`) y una lista de `/persist` con sha256 en `~/android/fase5-logs/tee/persist-antes/`. Al comparar, solo puede cambiar `/persist/tee`.
+**Actualización (Fase 6):** la fase A quedó hecha (sección 9.2): el botón de en medio ya es inicio, `config_deviceHardwareKeys` es 83 y se quitó la barra en pantalla (`qemu.hw.mainkeys=0`), como en stock.
+
+**Pendiente original (fase A):** levantar el TEE (`mcDriverDaemon` y `mcRegistry`), `fingerprintd` y el HAL fpc. `mcDriverDaemon` usa `/persist/tee`. Antes de tocarlo hay un dd de solo lectura de `persist` (sha256 `b4908a7d…`) y una lista de `/persist` con sha256 en `~/android/fase5-logs/tee/persist-antes/`. Al comparar, solo puede cambiar `/persist/tee`.
 
 Logs: `~/android/fase5-logs/boton/`.
+
+---
+
+## 9. Fase 6: arreglos de la auditoría, TEE y huella
+
+Auditoría en solo lectura (4 subagentes): `~/android/fase5-logs/auditoria/RESUMEN.md`. Logs de esta fase: `~/android/fase6-logs/` (`parte1/`, `codecs/`, `tee/`, `final/`).
+
+### 9.1 Lote de bajo riesgo (Parte 1)
+
+| Punto | Cambio | Verificado |
+|---|---|---|
+| GPS | `mkdir` de stock (`/data/gps_mnl`, `/data/misc/gps`, `/data/mpe_mnl`, `/data/agps_supl`); mnld con grupos `system radio` (se conserva `nvram`) | `init.svc.mnld=running`, sin `bind failed`. Falta probar fix en exteriores |
+| ged_srv | `disabled` + `on property:sys.boot_completed=1` | Corre, sin tombstones nuevos |
+| Overlay (`overlay/`) | Brillo automático con niveles/valores LCD de stock; mínimo y dim 30, default 142; `config_virtualKeyQuietTimeMillis=250`; `config_wifi_dual_band_support=true` (`iw list` muestra Band 2 con 5 GHz); `config_deviceHardwareKeys=83` | IDs de `framework-res` iguales al anterior; `mUseSoftwareAutoBrightnessConfig=true` |
+| Brújula | Servicio `akmd` de stock y `/data/misc/akmd` (chip AKM09916) | 20 lecturas del magnetómetro con una prueba temporal (no versionada) |
+| LED | `chown`/`chmod` de stock del LED verde/ámbar (`on boot`) | `amber/brightness` acepta 255/0; ahora `system:system 0660` |
+| Props | `ro.mtk_pq_support=2`, `ro.mtk_pq_color_mode=1`, `ro.mtk_deinterlace_support=1`; se quitó de `device.mk` el bloque repetido de `system.prop` (mismos valores; además el bloque generaba una línea rota `rild.libargs=-d` / `/dev/ttyC0`) | `build.prop` con los mismos valores efectivos |
+| `/dev/mtk_disp` | **Sin cambio.** En stock la línea `chmod 0444` de `init.mt6755.rc` la pisa después `init.project.rc` (`0660 media media`), porque init procesa los `import` al final del archivo. Eso es lo que ya teníamos | `crw-rw---- media media` |
+| Archivos sueltos | `AK8789_HALL_SENSOR.kl` (sus etiquetas `HALL_N_POLE`/`HALL_S_POLE` son de HTC y no existen en N: quedan comentadas para que el parser no rechace el archivo) y `android.software.midi.xml` | `pm list features` muestra midi |
+| NFC | Ya no se anuncian `android.hardware.nfc` ni `.hce`. **Opcional para después:** activarlo bien requiere el HAL `nfc_nci.pn54x`, la app NfcNci y `/data/nfc_socket 0771 nfc radio` | `pm list features` sin nfc |
+| Radio FM | No se tocó (fuera de alcance) | — |
+
+### 9.2 TEE Trustonic y huella: botón de en medio = inicio (Parte 2)
+
+- **Piezas:**
+  - `rootdir/init.trustonic.rc`, de stock sin `restorecon /persist` ni `chown`/`chmod` de `/persist`.
+  - `rootdir/init.mt6755.fp.rc`, de stock con `exec --` y el servicio `fingerprintd`.
+  - `init.htc.fp.sh` de stock, que pone `ro.hardware.fingerprint=fpc` según `id_pin`.
+  - `fingerprintd` de AOSP en `PRODUCT_PACKAGES`.
+  - En `proprietary-files.txt`: `app/mcRegistry/*` (58 archivos), `libMcRegistry` (32 y 64 bits) y `libTBaseProvisioning`.
+- **HAL 2.0 con `fingerprintd` de N:** LineageOS ya acepta el HAL 2.0 (solo registra `Wrong fp version. Expected 513, got 512`). Entre 2.0 y 2.1 solo cambió `enumerate()`, y en N 7.1 nadie la llama (`EnumerateClient` no se usa).
+- **Cómo funciona:**
+  1. Mientras el HAL fpc está inactivo, su tarea por defecto espera el dedo a través del TEE (`htc_tee_wait_finger_down`).
+  2. Luego `htcReportFingerprintKey` escribe `EV_KEY KEY_WAKEUP` (143) en `/dev/input/event1` (`fp_irq`).
+  3. `fp_irq.kl` lo convierte en `HOME`.
+  4. No hace falta registrar ninguna huella.
+- **Verificado:**
+  - `mobicore` y `fingerprintd` están `running`, sin `MOBICORE_OPEN err` en dmesg.
+  - Durante la prueba del dueño, getevent en el teléfono (`tee/getevent-telefono.txt`) registró 6 toques como `KEY_WAKEUP` en event1, más `KEY_APPSELECT` y `KEY_BACK` en event10.
+  - El dueño confirmó que el botón va a inicio y que atrás y recientes funcionan.
+  - Sin barra en pantalla, la simulación con `sendevent` en event1 y event10 lleva a inicio, atrás y recientes.
+- **`/persist`:** dd de solo lectura previo en `~/android/fase5-logs/tee/persist-antes/`. Listas con sha256 y `ls -Z` antes y después: **sin ningún cambio**, ni siquiera en `/persist/tee`.
+- **No se tocaron gatekeeper ni keystore:** gatekeeperd sigue por software, porque no hay `gatekeeper.*.so`.
+- **Detalle conocido:** el PackageManager de N borra `/data/app/mcRegistry` en cada arranque (`Missing base APK`). A la tecla de inicio no le afecta. Si después se quiere registrar huellas o usar DRM del TEE, habrá que revisarlo.
+- **Barra en pantalla:** se quitó `qemu.hw.mainkeys=0`, como en stock.
+- **`config_deviceHardwareKeys`:** 83 = inicio 1 + atrás 2 + recientes 16 + volumen 64.
+
+### 9.3 Códecs de hardware MTK
+
+- **Blobs:** `libstagefrighthw.so` (32 y 64 bits) y los `dlopen` de `libvcodecdrv`/`libvcodec_oal`: `libh264enc_sa/sb.ca7`, `libHEVCdec_sa.ca7.android`, `liblic_divx`, `liblic_s263`, `libmp4enc_xa.ca7` y `libvp9dec_sa.ca7`. El cierre de símbolos está completo con los shims existentes (`libshim_xlog`, `libshim_ui`).
+- **Primer intento (revertido):** media.codec se reiniciaba cada ~5 s. minijail bloqueaba `sched_getparam`, que llaman los hilos de `MtkOmxVenc`/`MtkOmxAudio`.
+- **Arreglo de seccomp:** `seccomp/mediacodec-seccomp.policy` con `BOARD_SECCOMP_POLICY`. Se agrega a la política **arm**, porque media.codec es ELF32. Lleva:
+  - `sched_getparam` (aprobado);
+  - `fsync`, que apareció bloqueada al decodificar H.264 con `OMX.MTK.VIDEO.DECODER.AVC` (se anotó antes de agregarla).
+- **Permisos:** en N los códecs corren en media.codec (uid `mediacodec`), no en mediaserver (uid `media`). Por eso `/dev/Vcodec`, `/dev/MTK_SMI` y `mem_bw_ctrl/concurrency_scenario` pasan a grupo `camera`; el dueño `media` se conserva.
+- **Verificado después de reiniciar:**
+  - Video H.264 720p con `OMX.MTK.VIDEO.DECODER.AVC` (113 cuadros) y MP3 con `OMX.MTK.AUDIO.DECODER.MP3`.
+  - 0 `blocked syscall`, 0 caídas de media.codec.
+- **Detalle conocido:** `media_codecs.xml` declara `OMX.dolby.ac3/ec3.decoder` sin lib (`InvalidComponentName` al arrancar). Es anterior a esta fase.
+- **Falta probar:** grabación de video (encoder `OMX.MTK.VIDEO.ENCODER.*`), que puede pedir más syscalls.
+
+### 9.4 Para el dueño
+
+- GPS en exteriores.
+- Grabar un video con la cámara (encoder MTK).
+- Brillo automático: activarlo en Ajustes > Pantalla.

@@ -44,9 +44,8 @@
     <!-- El chip CONSYS_MT6755 hace 2.4 y 5 GHz (stock: true) -->
     <bool name="config_wifi_dual_band_support">true</bool>
 
-    <!-- Teclas físicas reales: atrás (2) + recientes (16) + volumen (64) = 82.
-         Inicio (1) no: el botón de en medio es el sensor de huella y solo manda
-         la tecla cuando corren el TEE y fingerprintd. La barra en pantalla sigue
-         activa por qemu.hw.mainkeys=0 (system.prop). -->
-    <integer name="config_deviceHardwareKeys">82</integer>
+    <!-- Teclas físicas reales: inicio (1, el sensor de huella: el HAL fpc manda
+         KEY_WAKEUP por fp_irq y fp_irq.kl lo mapea a HOME) + atrás (2) +
+         recientes (16) + volumen (64) = 83. Sin barra en pantalla, como en stock. -->
+    <integer name="config_deviceHardwareKeys">83</integer>
 </resources>

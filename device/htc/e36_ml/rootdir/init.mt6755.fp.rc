@@ -1,0 +1,34 @@
+# Huella FPC/IDEX (botón de en medio), adaptado de init.mt6755.fp.rc de stock.
+# init.htc.fp.sh elige el HAL (ro.hardware.fingerprint = fpc o idex) según
+# /sys/devices/fp_interrupt/id_pin. En N, exec necesita "--".
+
+on early-boot
+    exec -- /system/bin/sh /init.htc.fp.sh
+
+on post-fs-data
+    chown system system /sys/devices/fp_interrupt/clk_enable
+    chown system system /sys/devices/fp_interrupt/hw_reset
+    chown system system /sys/devices/fp_interrupt/irq
+    chown system system /sys/devices/fp_interrupt/wakeup_enable
+    chown system system /sys/devices/fp_interrupt/hal_meature_time
+    chown system system /sys/devices/fp_interrupt/fp_disable_charge
+
+    chmod 220 /sys/devices/fp_interrupt/clk_enable
+    chmod 220 /sys/devices/fp_interrupt/hw_reset
+    chmod 440 /sys/devices/fp_interrupt/id_pin
+    chmod 660 /sys/devices/fp_interrupt/irq
+    chmod 220 /sys/devices/fp_interrupt/wakeup_enable
+    chmod 220 /sys/devices/fp_interrupt/hal_meature_time
+    chmod 220 /sys/devices/fp_interrupt/fp_disable_charge
+
+    # Socket del HAL FPC
+    mkdir /data/fpc 0770 system system
+
+    # Stock (init.rc): modo del sensor
+    chown system system /sys/android_fingerprint/fp_mode
+    chmod 0660 /sys/android_fingerprint/fp_mode
+
+service fingerprintd /system/bin/fingerprintd
+    class late_start
+    user system
+    group system input

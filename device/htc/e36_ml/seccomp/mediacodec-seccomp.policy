@@ -1,0 +1,6 @@
+# Fase 6: syscalls extra para los códecs OMX de MTK (blobs de Android 6).
+# Se agrega a mediacodec-seccomp-arm.policy (media.codec corre en 32 bits).
+# Sin esto, minijail mata media.codec al crear OMX.MTK.* y entra en bucle.
+sched_getparam: 1
+# OMX.MTK.VIDEO.DECODER.AVC llama fsync al decodificar (visto al reproducir H.264)
+fsync: 1

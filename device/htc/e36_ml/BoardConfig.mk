@@ -169,3 +169,6 @@ endif
 # common.mk sigue instalando las imágenes del cargador de LineageOS.
 WITH_CM_CHARGER := false
 BOARD_HAL_STATIC_LIBRARIES := libhealthd.mt6755
+
+# Fase 6: syscalls extra de seccomp para media.codec (códecs OMX de MTK)
+BOARD_SECCOMP_POLICY := $(DEVICE_PATH)/seccomp

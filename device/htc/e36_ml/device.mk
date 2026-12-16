@@ -23,12 +23,20 @@ PRODUCT_PACKAGES += \
     init.modem.rc \
     init.e36_ml.perms.rc \
     init.e36_ml.thermal.rc \
+    init.trustonic.rc \
+    init.mt6755.fp.rc \
+    init.htc.fp.sh \
     ueventd.mt6755.rc
 
 # Shims de compatibilidad para blobs Android 6.0 -> LineageOS 14.1
 # libion de AOSP: lo requieren gralloc/hwcomposer/libGLES_mali/libion_mtk (DT_NEEDED)
 PRODUCT_PACKAGES += \
     libion
+
+# Fase 6: daemon de huella de AOSP (acepta el HAL fpc 2.0 de stock; en N 7.1
+# nadie llama a enumerate(), la única función que cambió entre 2.0 y 2.1)
+PRODUCT_PACKAGES += \
+    fingerprintd
 
 PRODUCT_PACKAGES += \
     libshim_xlog \

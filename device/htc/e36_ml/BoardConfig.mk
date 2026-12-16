@@ -163,3 +163,9 @@ endif
 
 # Incluir BoardConfig del árbol vendor generado por extract-files.sh (si existe)
 -include vendor/htc/e36_ml/BoardConfigVendor.mk
+
+# Fase 4: healthd_board propio = libhealthd.cm + voltaje de batt_vol en mV (ver libhealthd/).
+# WITH_CM_CHARGER := false solo evita que BoardConfigCM.mk ponga libhealthd.cm;
+# common.mk sigue instalando las imágenes del cargador de LineageOS.
+WITH_CM_CHARGER := false
+BOARD_HAL_STATIC_LIBRARIES := libhealthd.mt6755

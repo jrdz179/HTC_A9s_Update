@@ -234,6 +234,7 @@ lib64/libnvram_sec.so
 bin/akmd
 bin/bmm050d
 bin/fuelgauged
+lib/libfgauge.so
 bin/geomagneticd
 bin/msensord
 bin/orientationd

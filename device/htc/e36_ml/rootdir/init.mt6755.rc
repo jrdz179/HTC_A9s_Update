@@ -77,10 +77,15 @@ on post-fs-data
     chown system camera /dev/kd_camera_flashlight
     chown system camera /dev/kd_camera_hw_bus2
     chown system camera /dev/FM50AF
+    chmod 0660 /dev/FM50AF
     chown system camera /dev/BU6429AF
+    chmod 0660 /dev/BU6429AF
     chown system camera /dev/CAM_CAL_DRV
+    chmod 0660 /dev/CAM_CAL_DRV
     chown system camera /dev/CAM_CAL_DRV1
+    chmod 0660 /dev/CAM_CAL_DRV1
     chown system camera /dev/CAM_CAL_DRV2
+    chmod 0660 /dev/CAM_CAL_DRV2
 
     # Audio HTC / TFA98xx (en Android 7.1.2 audioserver usa usuario audioserver/audio)
     chown audioserver audio /dev/htc-acoustic

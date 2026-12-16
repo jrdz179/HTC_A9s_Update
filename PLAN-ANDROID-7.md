@@ -1,6 +1,6 @@
 # Plan Técnico: Portabilidad de Android 7.1.2 (LineageOS 14.1) al HTC One A9s (Telcel)
 
-> **Estado actual (Fase 3, 2026-12-15):** LineageOS 14.1 (`14.1-20261216-UNOFFICIAL-e36_ml`, intento 3) **instalado y arrancando** en el teléfono hasta el escritorio. Funcionan pantalla, touch, teclas capacitivas, ADB, Wi-Fi, bocina, micrófono y sensores. No funcionan datos móviles/llamadas; la cámara enumera las 2 cámaras pero no abre. Detalle en la sección 6.2.
+> **Estado actual (Fase 4, 2026-12-15):** LineageOS 14.1 instalado y arrancando hasta el escritorio. Funcionan pantalla, touch, teclas, ADB, Wi-Fi, bocina, micrófono, sensores y **batería/carga** (nivel real, Charging por USB, voltaje correcto). No funcionan datos móviles/llamadas; la cámara enumera las 2 cámaras pero no abre. Detalle en las secciones 6.2 y 7.
 
 ---
 
@@ -265,4 +265,35 @@ Verificado por ADB en el intento 3:
 Se aplicó por `adb remount`: nuevo `linker` de 32 bits (reemplazado con `mv`, no en sitio), blob renombrado y shim. Los originales con SHA-256 están en `intento3/camara-originales/`. El contador del shim marcó 60 llamadas dentro de `cameraserver`, que ya no se cae y lista 2 cámaras. Pendiente: abrir la cámara (`-19` en el open del HAL3 de MTK). Logs del intento de abrirla en `intento3/camara-open/`. Pista: en N el HAL corre en `cameraserver` (uid 1047, grupos audio, input, camera y drmrpc), no en mediaserver (uid media), y no puede abrir `/dev/MTK_SMI` (media:media 0660) ni `/dev/CAM_CAL_DRV` (0600).
 
 Logs: `~/android/fase3-logs/intento2/` (arranque OK, Wi-Fi, audio, capturas) e `~/android/fase3-logs/intento3/` (logcat, dmesg, crash, tombstones, `twrp-install.log`, `boot-fstabfix.img`). Builds: `build-intento3.log`, `build-intento3b.log` y `build-intento3-bootfix.log`.
+
+---
+
+## 7. Fase 4: GitHub y batería
+
+**GitHub:** `main` hizo fast-forward a los commits de Fase 3 (`46fc031`, `aff15a6`, `3704eb6`) y se subió a `origin`. Antes se revisó el diff completo: sin binarios, IMEI, serial ni claves.
+
+**Batería.** Diagnóstico de Claude revisado por Neon; logs en `~/android/fase4-logs/bateria/` (`hipotesis-claude.md`, `neon-bateria.md`).
+
+| Síntoma | Causa | Arreglo |
+|---|---|---|
+| `fuelgauged` en `restarting` cada 5 s (sale con estado 0, sin tombstone); `capacity=50` fijo; `status=Not charging`; `usb/online=0` | fuelgauged hace `dlopen("/system/lib/libfgauge.so")`, y ese blob de stock faltaba en `proprietary-files.txt` (dmesg: `MTK_FG: Can't load library`). Sin él, el gauge no se inicializa (`UI_SOC -100`) y `htc_battery` deja `batt_state=0` y `charging_source=NONE` | `lib/libfgauge.so` agregado a `proprietary-files.txt` (no necesita shim) |
+| `dumpsys battery` marcaba `voltage: 4` | healthd usa `batt_vol`, que ya está en mV, y `BatteryMonitor` lo divide entre 1000 | `libhealthd/` (`libhealthd.mt6755` = `libhealthd.cm` de LineageOS + voltaje en mV), `WITH_CM_CHARGER := false` y `BOARD_HAL_STATIC_LIBRARIES := libhealthd.mt6755` |
+
+Resultado verificado (libfgauge por `adb remount`; healthd en un `boot.img` nuevo, escrito solo en `boot` y leído de vuelta, SHA-256 `094bf29e…`; el boot anterior es `7e5ef3f9…`, respaldado en `~/android/fase4-logs/flash/`):
+- `fuelgauged` estable;
+- dmesg: `[BATT] Probe process done`, `init_flag = 1`, `UI_SOC 90`;
+- `batt_state=1`, `status=Charging`, `usb/online=1`, `charging_source=USB`;
+- `dumpsys battery`: `USB powered: true`, `status: 2`, nivel real (91 → 92 → …), `voltage: 4384`, `temperature: 270`.
+
+Muestreo de carga en `bateria/monitor-carga.txt`.
+
+Nota de Neon (bq24296): `VREG = 4.400 V` correcto, pero `EN_TERM = 0`: el corte de fin de carga lo hace el software de HTC (`htc_battery`), que ahora sí corre porque el gauge está inicializado.
+
+**Cámara (sin resolver).** Se dejaron bien los permisos (recomendación de Neon):
+- `chmod 0660` en `/dev/CAM_CAL_DRV*`, `FM50AF` y `BU6429AF` (`init.mt6755.rc`);
+- grupo `media` en `cameraserver.rc` (`patches/frameworks_av/0002`), para `/dev/MTK_SMI` y `/dev/mtk_disp` (media:media 0660).
+
+El `open` sigue devolviendo `-19` tanto con HAL3 (0x302) como forzando HAL1 (`debug.camera.force_device=1`, 0x100), incluso con los nodos en 0666 como prueba. El fallo está más abajo (encendido o sondeo del sensor), no en DAC. Logs en `~/android/fase4-logs/camara/`.
+
+**Otro blob faltante detectado (sin aplicar):** `thermal_src` no puede cargar `/system/lib/libthermalalgo.so` y el daemon térmico se reinicia en bucle.
 

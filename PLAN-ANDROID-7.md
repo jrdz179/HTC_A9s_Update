@@ -480,6 +480,25 @@ Auditoría en solo lectura (4 subagentes): `~/android/fase5-logs/auditoria/RESUM
     - Grabación nueva 1080p H.264 Baseline con `OMX.MTK.VIDEO.ENCODER.AVC`: se grabó y se reproduce.
     - 0 tombstones, 0 `blocked syscall`.
 
+### 9.3.1 Video grabado que "se regresa" (cuadros viejos en la grabación)
+
+- **Síntoma:** el video de la cámara se veía cortado y como si se agitara hacia atrás. Con `detectar-regresos.py` (cuadro casi igual al de 2 atrás y distinto del anterior): 13 de 85 cuadros en el video del dueño y 63 de 390 en una grabación por adb. screenrecord con el mismo encoder: 0.
+- **Causa:**
+  - La cámara es HAL3, así que `CameraSource` usa `VIDEO_BUFFER_MODE_BUFFER_QUEUE` y manda cada cuadro como `kMetadataBufferTypeANWBuffer`.
+  - En N, ACodec (mediaserver) envuelve el búfer en un `GraphicBuffer` nuevo por cuadro y media.codec lo importa de nuevo. El `native_handle` cae en una dirección nueva que después se reutiliza.
+  - `libMtkOmxVenc` (Android 6) cachea la MVA **por dirección de handle**: `OmxMVAManager::getMapIndexFromHndl` compara punteros (lo confirmó Codex desensamblando el blob). Cuando una dirección se reutilizaba, codificaba otro de los ~9 búferes de cámara, es decir, un cuadro viejo.
+- **Arreglo:** parche `patches/frameworks_av/0003-stagefright-stable-camera-GraphicBuffer-handles-for-MTK-encoder.patch`.
+  - ACodec manda el `GraphicBuffer` original de `CameraSource` (`static_cast`, como `GraphicBuffer::from` de O), con `mId` estable por búfer.
+  - `OMXNodeInstance::updateGraphicBufferInMeta` guarda, por nodo y solo en el puerto de entrada, la primera importación de cada `mId` y la reutiliza.
+  - Así el encoder ve siempre el mismo handle para el mismo búfer. No se expulsa nada mientras vive el nodo; hay un tope de 64 entradas y, pasado ese tope, se usa el búfer sin caché.
+- **Verificado después de reiniciar**, con movimiento fuerte (patrón "life" de ffplay en la pantalla de la PC):
+  - 1080p H.264: 327 cuadros, **0 regresos**, 30,00 fps y hueco máximo de 34 ms.
+  - 8 handles, cada uno siempre con la misma PA.
+  - El detector sí marca 19 de 20 repeticiones inyectadas en ese mismo tipo de video.
+  - Galería: 0 cuadros tirados.
+  - Foto, H.264 descargado y screenrecord siguen funcionando. 0 tombstones.
+- **Alternativa no usada:** el blob tiene `OMX.MTK.index.param.video.SetVencScenario` (`0x7f000025`). Con el valor 4 libera la MVA por handle en cada cuadro (remapeo por cuadro). Quedó como plan B.
+
 ### 9.4 Para el dueño
 
 - GPS en exteriores.

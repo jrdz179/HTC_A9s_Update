@@ -1,0 +1,74 @@
+diff --git a/media/libstagefright/ACodec.cpp b/media/libstagefright/ACodec.cpp
+index a11494d63..c8a5d9076 100644
+--- a/media/libstagefright/ACodec.cpp
++++ b/media/libstagefright/ACodec.cpp
+@@ -6229,9 +6229,13 @@ void ACodec::BaseState::onInputBufferFilled(const sp<AMessage> &msg) {
+                 case kMetadataBufferTypeANWBuffer:
+                     if (info->mCodecData->size() >= sizeof(VideoNativeMetadata)) {
+                         VideoNativeMetadata *vnmd = (VideoNativeMetadata*)info->mCodecData->base();
++                        // e36_ml: pBuffer comes from CameraSource
++                        // (BufferItem::mGraphicBuffer->getNativeBuffer()), so it is a
++                        // GraphicBuffer. Send it as is to keep its id stable per buffer
++                        // (see OMXNodeInstance::updateGraphicBufferInMeta).
+                         err2 = mCodec->mOMX->updateGraphicBufferInMeta(
+                                 mCodec->mNode, kPortIndexInput,
+-                                new GraphicBuffer(vnmd->pBuffer, false /* keepOwnership */),
++                                static_cast<GraphicBuffer *>(vnmd->pBuffer),
+                                 bufferID);
+                     }
+                     break;
+diff --git a/media/libstagefright/include/OMXNodeInstance.h b/media/libstagefright/include/OMXNodeInstance.h
+index f7ff0b7bc..c0f0880b7 100644
+--- a/media/libstagefright/include/OMXNodeInstance.h
++++ b/media/libstagefright/include/OMXNodeInstance.h
+@@ -177,6 +177,11 @@ private:
+ 
+     // metadata and secure buffer types and graphic buffer mode tracking
+     MetadataBufferType mMetadataType[2];
++
++    // e36_ml: cache of GraphicBuffers received for the input port with
++    // updateGraphicBufferInMeta(), keyed by GraphicBuffer id. Keeps the
++    // native_handle address stable per camera buffer for legacy MTK encoders.
++    KeyedVector<uint64_t, sp<GraphicBuffer> > mInputGraphicBufferCache;
+     enum SecureBufferType {
+         kSecureBufferTypeUnknown,
+         kSecureBufferTypeOpaque,
+diff --git a/media/libstagefright/omx/OMXNodeInstance.cpp b/media/libstagefright/omx/OMXNodeInstance.cpp
+index f1365c6e5..3ec8834b9 100644
+--- a/media/libstagefright/omx/OMXNodeInstance.cpp
++++ b/media/libstagefright/omx/OMXNodeInstance.cpp
+@@ -1055,9 +1055,33 @@ status_t OMXNodeInstance::updateGraphicBufferInMeta(
+         OMX::buffer_id buffer) {
+     Mutex::Autolock autoLock(mLock);
+     OMX_BUFFERHEADERTYPE *header = findBufferHeader(buffer, portIndex);
++    // e36_ml: each frame arrives here as a freshly unflattened GraphicBuffer,
++    // so its native_handle lives at a new (and later reused) address. The
++    // Android 6 MTK video encoder caches buffers by handle address, which made
++    // it encode a stale camera buffer when an address was reused. Reuse the
++    // first import of each buffer (same id) so the handle stays stable.
++    sp<GraphicBuffer> gb = graphicBuffer;
++    if (portIndex == kPortIndexInput && gb != NULL && gb->getId() != 0) {
++        ssize_t ix = mInputGraphicBufferCache.indexOfKey(gb->getId());
++        if (ix >= 0) {
++            sp<GraphicBuffer> cached = mInputGraphicBufferCache.valueAt(ix);
++            if (cached->getWidth() == gb->getWidth()
++                    && cached->getHeight() == gb->getHeight()
++                    && cached->getPixelFormat() == gb->getPixelFormat()) {
++                gb = cached;
++            } else {
++                mInputGraphicBufferCache.replaceValueAt(ix, gb);
++            }
++        } else if (mInputGraphicBufferCache.size() < 64) {
++            // Never evict: the encoder keeps its mapping per handle address for
++            // the life of the node, so freeing a cached import would let its
++            // address be reused again. The camera uses ~9 buffers per session.
++            mInputGraphicBufferCache.add(gb->getId(), gb);
++        }
++    }
+     // update backup buffer for input, codec buffer for output
+     return updateGraphicBufferInMeta_l(
+-            portIndex, graphicBuffer, buffer, header,
++            portIndex, gb, buffer, header,
+             true /* updateCodecBuffer */);
+ }
+ 

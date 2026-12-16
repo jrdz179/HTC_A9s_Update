@@ -358,3 +358,22 @@ Falta probar video, flash y enfoque con una escena real.
 Logs: `~/android/fase5-logs/ril/`.
 
 - **NVRAM del módem:** el módem (por `ccci_fsd`, como `radio:radio`) reescribe `/nvdata/md/NVRAM/NVD_DATA` en cada arranque. En las pruebas cambiaron `MT80A103`, `MT80B103`, `UM04_020` y `UM05_019`, y después del último arranque quedaron iguales al respaldo de stock del 15/12. Es comportamiento normal del módem, igual que en stock; no se restauran.
+
+**Por qué no arrancaba `mtkrild`:** faltaba `mkdir /dev/radio 0770 radio radio` (stock: `init.mt6755.rc:277`). `gsm0710muxd` abre `/dev/ttyC0`, negocia CMUX y publica los canales del módem como enlaces en `/dev/radio`. Sin ese directorio no termina, y nunca hace `ctl.start ril-daemon-mtk`. Mientras tanto, el `ril-daemon` de AOSP se reinicia cada 5 s con `RIL_Init not defined or exported in mtk-ril.so`.
+
+**Prueba en caliente:** se creó `/dev/radio` y se reinició `gsm0710muxd`. Como el módem ya estaba en CMUX, `muxreport` lo reinició (`case=1`); luego muxd creó los enlaces y arrancó `mtkrild`, y el `ril-daemon` de AOSP quedó `stopped`. Resultados:
+- `dumpsys` y `service call iphonesubinfo 1` dan un IMEI válido (Luhn), que no se guarda;
+- `gsm.version.baseband=1.1634V1P20T13.3100.610121_EH`, `ril-impl=mtk gemini ril 1.0`;
+- `gsm.sim.state=ABSENT` (sin chip);
+- RILJ recibe OPERATOR `334020`, registro de voz 10 (`EmergOnly=true`) y señal GSM.
+
+El `RIL.java` de AOSP no reconoce algunos unsol de MTK (p. ej. 3001); falta la clase RIL de MediaTek, pero no hace falta para la meta mínima.
+
+**Arreglo:** `rootdir/init.mt6755.rc` (`post-fs-data`). Solo se escribió `boot`:
+- imagen `14379346…`, igual al leerla de vuelta;
+- el kernel es idéntico, y el ramdisk solo agrega esa línea y la fecha de compilación;
+- el boot anterior es `ab70ab7f…` (partición completa), en `~/android/fase5-logs/flash/`.
+
+**Nota:** `mtkrild` abre `para` (`mmcblk0p22`, el entorno `lk_env` de MTK) para leer `KL_ENV`, igual que en stock.
+
+**Decisión del dueño:** no necesita módem, llamadas ni datos. El RIL se deja así: no hace daño y quita el bucle del `ril-daemon` de AOSP.

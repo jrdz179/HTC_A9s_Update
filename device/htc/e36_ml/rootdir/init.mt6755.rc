@@ -38,6 +38,11 @@ on post-fs
     chmod 0666 /dev/ion
 
 on post-fs-data
+    # Fase 5: gsm0710muxd publica los canales del módem como enlaces en
+    # /dev/radio (pttycmd1..4, pttynoti, atci*). Sin este directorio no los
+    # puede crear y no arranca ril-daemon-mtk (stock: init.mt6755.rc:277).
+    mkdir /dev/radio 0770 radio radio
+
     # NVRAM y datos de conectividad
     mkdir /data/nvram 0771 root system
     mkdir /data/nvram/media 0771 media audio

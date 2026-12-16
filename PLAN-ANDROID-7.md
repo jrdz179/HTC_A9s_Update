@@ -377,3 +377,11 @@ El `RIL.java` de AOSP no reconoce algunos unsol de MTK (p. ej. 3001); falta la c
 **Nota:** `mtkrild` abre `para` (`mmcblk0p22`, el entorno `lk_env` de MTK) para leer `KL_ENV`, igual que en stock.
 
 **Decisión del dueño:** no necesita módem, llamadas ni datos. El RIL se deja así: no hace daño y quita el bucle del `ril-daemon` de AOSP.
+
+### 8.4 Detalle conocido: ID USB en modo "solo carga + depuración"
+
+N 7.1 quita `mtp` de `persist.sys.usb.config` en cada arranque, así que el teléfono arranca con `sys.usb.config=adb`. En ese modo, la PC lo ve como `18d1:4ee7` (Google) y no como HTC, aunque `/sys/class/android_usb/android0/idVendor` diga `0bb4` e `idProduct` `0c81`. Hay dos handlers para `adb`: el de `init.usb.rc` de AOSP (`18d1:4EE7`) y el de `init.mt6755.usb.rc` (`0BB4:0C81`). Además, el gadget de MTK parece aplicar el VID solo en cierto momento del `enable`.
+
+Con MTP (`mtp,adb`) sale como `0bb4:0f90`. adb funciona en los dos casos si la PC tiene regla de udev para `18d1`. Se decidió no seguir con esto.
+
+**Cuidado:** no escribir `0` en `/sys/class/android_usb/android0/enable` desde una sesión de adb por USB. Corta la sesión antes de volver a habilitar el USB, y deja el teléfono sin USB hasta reiniciar.

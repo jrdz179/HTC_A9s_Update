@@ -262,7 +262,7 @@ Verificado por ADB en el intento 3:
 - `extract-files.sh`: renombra el import `ioctl` → `e36io` en `lib/libcam.halsensor.so` (idempotente).
 - `LINKER_FORCED_SHIM_LIBS`: `/system/lib/libcam.halsensor.so|libshim_ioctl.so`.
 
-Se aplicó por `adb remount`: nuevo `linker` de 32 bits (reemplazado con `mv`, no en sitio), blob renombrado y shim. Los originales con SHA-256 están en `intento3/camara-originales/`. El contador del shim marcó 60 llamadas dentro de `cameraserver`, que ya no se cae y lista 2 cámaras. Pendiente: abrir la cámara (`-19` en el open del HAL3 de MTK).
+Se aplicó por `adb remount`: nuevo `linker` de 32 bits (reemplazado con `mv`, no en sitio), blob renombrado y shim. Los originales con SHA-256 están en `intento3/camara-originales/`. El contador del shim marcó 60 llamadas dentro de `cameraserver`, que ya no se cae y lista 2 cámaras. Pendiente: abrir la cámara (`-19` en el open del HAL3 de MTK). Logs del intento de abrirla en `intento3/camara-open/`. Pista: en N el HAL corre en `cameraserver` (uid 1047, grupos audio, input, camera y drmrpc), no en mediaserver (uid media), y no puede abrir `/dev/MTK_SMI` (media:media 0660) ni `/dev/CAM_CAL_DRV` (0600).
 
 Logs: `~/android/fase3-logs/intento2/` (arranque OK, Wi-Fi, audio, capturas) e `~/android/fase3-logs/intento3/` (logcat, dmesg, crash, tombstones, `twrp-install.log`, `boot-fstabfix.img`). Builds: `build-intento3.log`, `build-intento3b.log` y `build-intento3-bootfix.log`.
 

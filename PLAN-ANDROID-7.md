@@ -285,7 +285,12 @@ Resultado verificado (libfgauge por `adb remount`; healthd en un `boot.img` nuev
 - `batt_state=1`, `status=Charging`, `usb/online=1`, `charging_source=USB`;
 - `dumpsys battery`: `USB powered: true`, `status: 2`, nivel real (91 → 92 → …), `voltage: 4384`, `temperature: 270`.
 
-Muestreo de carga en `bateria/monitor-carga.txt`.
+Muestreo de carga cada 60 s (`bateria/monitor-carga.txt`):
+- `capacity` subió de 92 a 94 % en 14 min por USB de PC (500 mA), siempre igual a `dumpsys battery`;
+- `status=Charging` y `usb/online=1` todo el tiempo;
+- `htc_eoc_ever_reached=1`, y el kernel alterna `Charging_state` 0x1001 y 0x1004 a ~4.40 V con corriente casi cero: el corte y la recarga por software de HTC funcionan.
+
+Falta ver una carga completa hasta 100 % (`Full`) y el modo cargador con el teléfono apagado.
 
 Nota de Neon (bq24296): `VREG = 4.400 V` correcto, pero `EN_TERM = 0`: el corte de fin de carga lo hace el software de HTC (`htc_battery`), que ahora sí corre porque el gauge está inicializado.
 

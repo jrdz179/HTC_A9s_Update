@@ -13,8 +13,8 @@
  *
  * Seguridad de estos stubs:
  *  - Ambos son funciones de trazado/diagnóstico (logging). Redirigir
- *    __xlog_buf_printf a __android_log_vprint y dejar __htclog_init_mask
- *    como no-op seguro NO altera rutas de control de hardware.
+ *    __xlog_buf_printf a __android_log_vprint y fijar la máscara de
+ *    __htclog_init_mask en error+warning NO altera rutas de control de hardware.
  */
 
 #include <stdarg.h>
@@ -44,13 +44,20 @@ int __xlog_buf_printf(int bufid, const struct xlog_record *rec, ...) {
 }
 
 /*
- * HTC compila sus HALs con un constructor/helper que inicializa máscaras de
- * depuración internas llamando a __htclog_init_mask(). Devolver 0 (máscara
- * desactivada) permite cargar todos los HALs de HTC sin depender de libhtclog.
+ * HTC compila sus HALs llamando a __htclog_init_mask(tag, index, &cache) antes
+ * de cada log. Firma real (liblog.so de stock, desensamblada): el tercer
+ * argumento es un byte de caché propio de cada blob; con el bit 7 en 0 ya está
+ * inicializado y la función solo lo devuelve. Los blobs prueban el bit 0x10
+ * (error) y 0x08 (warning) antes de cada ALOGE/ALOGW.
+ * Fase 5: devolver 0x18 (antes 0) para ver los errores y avisos de los HALs
+ * (p. ej. el "dlopen: libcam_platform.so error=..." de la cámara), sin activar
+ * los ALOGD/ALOGV. Si cache es NULL, stock devuelve 0x3f; aquí también 0x18.
  */
-int __htclog_init_mask(const char *tag, unsigned int flag, int default_mask) {
+int __htclog_init_mask(const char *tag, unsigned int index, unsigned char *cache) {
     (void)tag;
-    (void)flag;
-    (void)default_mask;
-    return 0;
+    (void)index;
+    if (cache) {
+        *cache = 0x18;
+    }
+    return 0x18;
 }

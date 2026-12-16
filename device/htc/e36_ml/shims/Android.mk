@@ -63,3 +63,13 @@ LOCAL_MODULE := libshim_ioctl
 LOCAL_MODULE_TAGS := optional
 LOCAL_MULTILIB := 32
 include $(BUILD_SHARED_LIBRARY)
+
+# 7. libshim_camera: android::CameraParameters_EXT de HTC (17 símbolos de la
+#    libcamera_client.so de stock) para libcam.device1/paramsmgr/client/camadapter
+#    (ver libshim_camera.cpp). La pila de cámara MTK es solo de 32 bits.
+include $(CLEAR_VARS)
+LOCAL_SRC_FILES := libshim_camera.cpp
+LOCAL_MODULE := libshim_camera
+LOCAL_MODULE_TAGS := optional
+LOCAL_MULTILIB := 32
+include $(BUILD_SHARED_LIBRARY)

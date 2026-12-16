@@ -33,7 +33,8 @@ PRODUCT_PACKAGES += \
     libshim_audio \
     libshim_ui \
     libshim_icu \
-    libshim_ifc
+    libshim_ifc \
+    libshim_camera
 
 # Audio / Media / Wi-Fi / Conectividad base de AOSP/LineageOS 14.1
 PRODUCT_PACKAGES += \
@@ -79,6 +80,10 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/keylayout/himax-touchscreen-cap.kl:system/usr/keylayout/himax-touchscreen-cap.kl \
     $(LOCAL_PATH)/configs/keylayout/ACCDET.kl:system/usr/keylayout/ACCDET.kl \
     $(LOCAL_PATH)/configs/idc/himax-touchscreen.idc:system/usr/idc/himax-touchscreen.idc
+
+# Fase 5: perfiles de grabación para las 2 cámaras (stock no trae media_profiles.xml)
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/media_profiles.xml:system/etc/media_profiles.xml
 
 # Configuración EGL (instalada vía BOARD_EGL_CFG en BoardConfig.mk)
 
